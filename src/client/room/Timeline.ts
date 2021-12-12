@@ -100,7 +100,7 @@ export class Timeline implements TimelineView, Disposable {
     this.range = new MessageRange(this.batch);
 
     this.onSync = new Observable(publishKey);
-    this.utils = new TimelineUtils(roomId, request);
+    this.utils = new TimelineUtils(roomId, request, true);
 
     this.disposer.collect(
       this.range,

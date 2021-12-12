@@ -27,7 +27,7 @@ import {
   Reply,
   RedactedContent,
 } from '../../components/message';
-import { getLatestEditEvent, getReplyId, getThreadId } from '../../utils/room';
+import { getLatestEditEvent, getReplyId, getThreadId, isMembershipChanged } from '../../utils/room';
 import { useSettings } from '../../state/hooks/settings';
 import { MessageLayout } from '../../state/settings';
 import { Reactions, Message, ThreadEvents } from './message';
@@ -87,6 +87,8 @@ import {
   PlaceholderList,
   UnreadControls,
 } from './components';
+import colorMXID from '../../../util/colorMXID';
+import { RoomMemberChange } from '../common-settings/activity/Events';
 import { OutboxView } from './OutboxView';
 import { useUserReadReceipt } from '../../hooks/useReadReceipt';
 import { useMessageParserOptions } from '../../hooks/useMessageParserOptions';
@@ -113,6 +115,8 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
 
   const {
     hideActivity,
+    hideMembershipEvents,
+    hideNickAvatarEvents,
     messageLayout,
     messageSpacing,
     legacyUsernameColor,
@@ -296,6 +300,24 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
 
   let threadSeries: MessageEventWithoutRoomId[] = [];
   const renderMatrixEvent = (event: MessageEventWithoutRoomId, item: number, collapse: boolean) => {
+    if (event.type === StateEvent.RoomMember) {
+      return (
+        <Box
+          data-message-item={item}
+          data-message-id={event.event_id}
+          style={{ padding: `0 ${config.space.S400}` }}
+        >
+          <RoomMemberChange
+            event={event}
+            getUsernameColor={(userId) => {
+              if (legacyUsernameColor || direct) return colorMXID(userId);
+              const tagColor = getMemberPowerTag(userId)?.color;
+              return tagColor ? accessiblePowerTagColors?.get(tagColor) : undefined;
+            }}
+          />
+        </Box>
+      );
+    }
     const reactionEvents = reactions.get(event.event_id)?.filter((r) => !redacted.has(r.event_id));
     const reactionSenderTarget =
       reactionSender?.localEvent.original.content['m.relates_to'].event_id === event.event_id;
@@ -475,6 +497,13 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
       return null;
     }
     if (redacted.has(event.event_id) && !showHiddenEvents) {
+      return null;
+    }
+
+    if (
+      event.type === StateEvent.RoomMember &&
+      (isMembershipChanged(event) ? hideMembershipEvents : hideNickAvatarEvents)
+    ) {
       return null;
     }
 

@@ -10,7 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import { ClientEventWithoutRoomId, MessageEventWithoutRoomId } from 'neurone/lib/api/types';
 import { ObservableValue } from 'neurone/lib/utils/observable';
 import { Disposable, Disposer } from 'neurone/lib/utils/disposable';
-import { MessageEvent } from '../../../types/matrix/room';
+import { MessageEvent, StateEvent } from '../../../types/matrix/room';
 import { Relations } from './Relations';
 import { RelationType, ReactionContent } from '../../../types/matrix/common';
 import { getRedactedEventId, redacted, reference, relation, replaced, replacement } from './utils';
@@ -59,8 +59,13 @@ export class RelationsProcessor implements Disposable {
     const referenceEvents: MessageEventWithoutRoomId[] = [];
 
     events?.forEach((event) => {
-      // Skip state events
-      if ('state_key' in event) return;
+      if ('state_key' in event) {
+        if (event.type === StateEvent.RoomMember) {
+          if (redacted(event)) redactedEvents.push(event.event_id);
+          messageEvents.push(event);
+        }
+        return;
+      }
 
       // Handle redaction events
       if (event.type === MessageEvent.RoomRedaction) {
