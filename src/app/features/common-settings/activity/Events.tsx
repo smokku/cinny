@@ -25,6 +25,7 @@ import type { ClientEventWithoutRoomId } from 'neurone/lib/api/types';
 import { ObjectReader } from 'neurone/lib/utils';
 import FocusTrap from 'focus-trap-react';
 import { rContent, rRelatesTo, rUnsigned } from '../../../../client/reader';
+import { isMembershipChanged } from '../../../utils/room';
 import { useRoomMembersAPI } from '../../../hooks/useRoomMembers';
 import { getPowerLevelTag, usePowerLevelTagsContext } from '../../../hooks/usePowerLevelTags';
 import { ActivityMessage } from './ActivityMessage';
@@ -513,7 +514,7 @@ export function RoomRedaction({ event, getUsernameColor }: EventProps) {
 function ProfileChange({ event, getUsernameColor }: EventProps) {
   const [viewerMxc, setViewer] = useState<string>();
 
-  const prev = rUnsigned.prevContent(event);
+  const prev = rUnsigned.prevContent(event.unsigned);
 
   const prevName = ObjectReader.string(prev, 'displayname');
   const name = ObjectReader.string(event.content, 'displayname');
@@ -594,7 +595,7 @@ export function RoomMemberChange({ event, getUsernameColor }: EventProps) {
 
   const membership = ObjectReader.string(event.content, 'membership');
   const reason = ObjectReader.string(event.content, 'reason');
-  const prev = rUnsigned.prevContent(event);
+  const prev = rUnsigned.prevContent(event.unsigned);
   const prevMembership = ObjectReader.string(prev, 'membership');
 
   let iconSrc = Icons.ArrowRight;
@@ -623,7 +624,7 @@ export function RoomMemberChange({ event, getUsernameColor }: EventProps) {
     </Username>
   );
 
-  if (membership === 'join' && prevMembership === 'join') {
+  if (membership === 'join' && !isMembershipChanged(event)) {
     return <ProfileChange event={event} getUsernameColor={getUsernameColor} />;
   }
 

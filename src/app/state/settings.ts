@@ -58,6 +58,8 @@ export interface Settings {
   urlPreview: boolean;
   encUrlPreview: boolean;
   urlPreviewSize: UrlPreviewSize;
+  hideMembershipEvents: boolean;
+  hideNickAvatarEvents: boolean;
   showHiddenEvents: boolean;
   legacyUsernameColor: boolean;
 
@@ -97,6 +99,8 @@ const defaultSettings: Settings = {
   urlPreview: true,
   encUrlPreview: false,
   urlPreviewSize: UrlPreviewSize.Compact,
+  hideMembershipEvents: true,
+  hideNickAvatarEvents: true,
   showHiddenEvents: false,
   legacyUsernameColor: false,
 

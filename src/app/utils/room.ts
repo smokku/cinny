@@ -7,13 +7,14 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
+import { ObjectReader } from 'neurone/lib/utils';
 import { IconName, IconSrc } from 'folds';
 import { MessageEventWithoutRoomId, RoomMembership } from 'neurone/lib/api/types';
 import { JoinRule, MessageEvent, RoomToParents, RoomType } from '../../types/matrix/room';
 import { JoinRoomMemberObject } from '../../client/storage/collections';
 import { MentionsContent, MsgType, ReactionContent, RelationType } from '../../types/matrix/common';
 import { ClientContext } from '../../client/context';
-import { rContent, rInReplyTo, rRelatesTo } from '../../client/reader';
+import { rContent, rInReplyTo, rRelatesTo, rUnsigned } from '../../client/reader';
 import { replaced } from '../../client/room/relations';
 import { TimelineView } from '../../client/room';
 
@@ -136,6 +137,14 @@ export const roomMemberContentAvatarUrl = (content: object): string | undefined 
       : undefined;
 
   return url?.startsWith('mxc://') ? url : undefined;
+};
+
+export const isMembershipChanged = (event: MessageEventWithoutRoomId): boolean => {
+  const prev = rUnsigned.prevContent(event.unsigned);
+  return (
+    ObjectReader.string(event.content, 'membership') !== ObjectReader.string(prev, 'membership') ||
+    ObjectReader.string(event.content, 'reason') !== ObjectReader.string(prev, 'reason')
+  );
 };
 
 export const roomMemberContentMembership = (content: object): RoomMembership | undefined => {

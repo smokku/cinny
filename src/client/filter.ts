@@ -8,7 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { Filter, RoomEventFilter } from 'neurone/lib/api/types';
-import { MessageEvent } from '../types/matrix/room';
+import { MessageEvent, StateEvent } from '../types/matrix/room';
 
 export const getInitialSyncFilter = (): Filter => {
   const filter: Filter = {
@@ -72,6 +72,7 @@ export const getMessagesFilter = (): RoomEventFilter => {
       MessageEvent.RoomMessageEncrypted,
       MessageEvent.Sticker,
       MessageEvent.Reaction,
+      StateEvent.RoomMember,
     ],
   };
 
