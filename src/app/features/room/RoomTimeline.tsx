@@ -91,7 +91,10 @@ import colorMXID from '../../../util/colorMXID';
 import { RoomMemberChange } from '../common-settings/activity/Events';
 import { OutboxView } from './OutboxView';
 import { useUserReadReceipt } from '../../hooks/useReadReceipt';
-import { useMessageParserOptions } from '../../hooks/useMessageParserOptions';
+import {
+  useInlinePreviewOptions,
+  useMessageParserOptions,
+} from '../../hooks/useMessageParserOptions';
 import { MessageContent } from '../../components/MessageContent';
 import { MessageEditor } from './message/MessageEditor';
 import { useSendReaction } from './hooks/useSendReaction';
@@ -169,8 +172,12 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
   const scrollRef = useRef<HTMLDivElement>(null);
   const timelineContainerRef = useRef<HTMLDivElement>(null);
 
-  const { linkifyOpts, htmlReactParserOptions, htmlReactParserInlineOptions } =
-    useMessageParserOptions(roomId, getRoomName, membersAPI.getName);
+  const previewOptions = useInlinePreviewOptions(roomId, getRoomName, membersAPI.getName);
+  const { linkifyOpts, htmlReactParserOptions } = useMessageParserOptions(
+    roomId,
+    getRoomName,
+    membersAPI.getName
+  );
 
   const activeThread = useObservableValue(timeline.activeThread);
   const threads = useObservableValue(timeline.threads);
@@ -387,8 +394,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
           legacyUsernameColor={legacyUsernameColor || direct}
           getMemberName={membersAPI.getName}
           timeline={timeline}
-          htmlReactParserOptions={htmlReactParserInlineOptions}
-          linkifyOpts={linkifyOpts}
+          {...previewOptions}
         />
       ) : null;
 
@@ -589,6 +595,8 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
           {rangeAtEnd && messageBatch.next.end && (
             <>
               <OutboxView
+                onReplyClick={handleOpenEvent}
+                previewOptions={previewOptions}
                 senders={localEventSenders}
                 messageBatch={messageBatch}
                 membersAPI={membersAPI}

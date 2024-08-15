@@ -25,6 +25,34 @@ import { GetRoomNameCallback } from './storage/useGetRoomName';
 import { GetRoomMemberNameCallback } from './useRoomMembers';
 import { useMediaAuthentication } from './useMediaAuthentication';
 
+// A preview inside a navigation button must have a single click and tab target.
+export function useInlinePreviewOptions(
+  roomId: string,
+  getRoomName: GetRoomNameCallback,
+  getMemberName: GetRoomMemberNameCallback
+) {
+  const ct = useClient();
+  const useAuthentication = useMediaAuthentication();
+
+  return useMemo(() => {
+    const linkifyOpts: LinkifyOpts = {
+      ...LINKIFY_OPTS,
+      render: factoryRenderLinkifyWithMention(
+        (href) => renderMatrixMention(ct, roomId, href, {}, getMemberName, getRoomName, true),
+        true
+      ),
+    };
+    const htmlReactParserOptions = getReactCustomHtmlInlineParser(ct, roomId, {
+      linkifyOpts,
+      useAuthentication,
+      getMemberName,
+      getRoomName,
+      noLink: true,
+    });
+    return { linkifyOpts, htmlReactParserOptions };
+  }, [ct, roomId, useAuthentication, getMemberName, getRoomName]);
+}
+
 export const useMessageParserOptions = (
   roomId: string,
   getRoomName: GetRoomNameCallback,

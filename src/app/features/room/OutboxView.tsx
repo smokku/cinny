@@ -248,6 +248,7 @@ export function OutboxView({
   mediaAutoLoad,
   urlPreview,
   onReplyClick,
+  previewOptions,
   htmlReactParserOptions,
   linkifyOpts,
 }: {
@@ -265,7 +266,11 @@ export function OutboxView({
   onUsernameClick: MouseEventHandler<HTMLButtonElement>;
   mediaAutoLoad?: boolean;
   urlPreview?: boolean;
-  onReplyClick?: () => void;
+  onReplyClick: (eventId: string) => void;
+  previewOptions: Pick<
+    React.ComponentProps<typeof Reply>,
+    'htmlReactParserOptions' | 'linkifyOpts'
+  >;
   htmlReactParserOptions: HTMLReactParserOptions;
   linkifyOpts: Opts;
 }) {
@@ -324,8 +329,7 @@ export function OutboxView({
             legacyUsernameColor={legacyUsernameColor || direct}
             getMemberName={membersAPI.getName}
             timeline={timeline}
-            htmlReactParserOptions={htmlReactParserOptions}
-            linkifyOpts={linkifyOpts}
+            {...previewOptions}
           />
         );
 
