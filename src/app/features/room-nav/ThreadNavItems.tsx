@@ -7,7 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { MessageEventWithoutRoomId, UnreadNotificationCounts } from 'neurone/lib/api/types';
 import { Box, Chip, Icon, Icons, Text } from 'folds';
 import { HTMLReactParserOptions } from 'html-react-parser';
@@ -26,13 +26,7 @@ import { RenderInlineContent } from '../../components/RenderInlineContent';
 import { rContent, rUnsigned } from '../../../client/reader';
 import { getLatestEditEvent } from '../../utils/room';
 import { RedactedContent } from '../../components/message';
-import {
-  factoryRenderLinkifyWithMention,
-  getReactCustomHtmlInlineParser,
-  LINKIFY_OPTS,
-  renderMatrixMention,
-} from '../../plugins/react-custom-html-parser';
-import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
+import { useInlinePreviewOptions } from '../../hooks/useMessageParserOptions';
 import { getMxIdLocalPart } from '../../utils/matrix';
 import { useGetRoomName } from '../../hooks/storage/useGetRoomName';
 import { useRoomHeroes } from '../../hooks/storage/useRoomHeros';
@@ -121,6 +115,8 @@ function ThreadNavItem({
   );
 }
 
+const getMemberName = (userId: string) => getMxIdLocalPart(userId) ?? userId;
+
 type ThreadNavItemsProps = {
   linkPath: string;
   timeline: Timeline;
@@ -133,8 +129,6 @@ export function ThreadNavItems({
   roomSelected,
   threadNotifications,
 }: ThreadNavItemsProps) {
-  const ct = useClient();
-  const useAuthentication = useMediaAuthentication();
   const navigate = useNavigate();
   const [viewMore, setViewMore] = useState(false);
 
@@ -146,35 +140,7 @@ export function ThreadNavItems({
   const getRoomHeroes = useRoomHeroes();
   const getRoomName = useGetRoomName(getRoomHeroes);
 
-  const linkifyOpts = useMemo<LinkifyOpts>(() => {
-    const renderMention = (href: string) =>
-      renderMatrixMention(
-        ct,
-        timeline.roomId,
-        href,
-        {},
-        (userId) => getMxIdLocalPart(userId) ?? userId,
-        (roomId) => getRoomName(roomId),
-        true
-      );
-
-    return {
-      ...LINKIFY_OPTS,
-      render: factoryRenderLinkifyWithMention(renderMention, true),
-    };
-  }, [ct, timeline, getRoomName]);
-
-  const htmlReactParserInlineOptions = useMemo<HTMLReactParserOptions>(
-    () =>
-      getReactCustomHtmlInlineParser(ct, timeline.roomId, {
-        linkifyOpts,
-        useAuthentication,
-        getMemberName: (userId) => getMxIdLocalPart(userId) ?? userId,
-        getRoomName: (roomId) => getRoomName(roomId),
-        noLink: true,
-      }),
-    [ct, timeline, linkifyOpts, useAuthentication, getRoomName]
-  );
+  const previewOptions = useInlinePreviewOptions(timeline.roomId, getRoomName, getMemberName);
 
   const threadIds = Array.from(threadNotifications.keys());
   const slicedThreadIds = viewMore ? threadIds : threadIds.slice(0, 5);
@@ -203,8 +169,7 @@ export function ThreadNavItems({
               notification={notification}
               editEvents={edits.get(threadId)}
               redactedEvents={redactedSet}
-              htmlReactParserOptions={htmlReactParserInlineOptions}
-              linkifyOpts={linkifyOpts}
+              {...previewOptions}
               onClick={() => handleOpenThread(threadId)}
             />
           );

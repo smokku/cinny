@@ -82,7 +82,10 @@ import {
 } from '../components';
 import { OutboxView } from '../OutboxView';
 import { useUserReadReceipt } from '../../../hooks/useReadReceipt';
-import { useMessageParserOptions } from '../../../hooks/useMessageParserOptions';
+import {
+  useInlinePreviewOptions,
+  useMessageParserOptions,
+} from '../../../hooks/useMessageParserOptions';
 import { MessageContent } from '../../../components/MessageContent';
 import { MessageEditor } from '../message/MessageEditor';
 import { useSendReaction } from '../hooks/useSendReaction';
@@ -184,8 +187,12 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
   const scrollRef = useRef<HTMLDivElement>(null);
   const timelineContainerRef = useRef<HTMLDivElement>(null);
 
-  const { linkifyOpts, htmlReactParserOptions, htmlReactParserInlineOptions } =
-    useMessageParserOptions(roomId, getRoomName, membersAPI.getName);
+  const previewOptions = useInlinePreviewOptions(roomId, getRoomName, membersAPI.getName);
+  const { linkifyOpts, htmlReactParserOptions } = useMessageParserOptions(
+    roomId,
+    getRoomName,
+    membersAPI.getName
+  );
 
   const threadMeta = useObservableValue(timeline.meta);
   const { redacted, reactions, edits } = useTimelineRelations(timeline);
@@ -322,8 +329,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
         legacyUsernameColor={legacyUsernameColor || direct}
         getMemberName={membersAPI.getName}
         timeline={timeline}
-        htmlReactParserOptions={htmlReactParserInlineOptions}
-        linkifyOpts={linkifyOpts}
+        {...previewOptions}
       />
     ) : null;
 
@@ -515,6 +521,8 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
             )}
             {rangeAtEnd && messageBatch.next.end && (
               <OutboxView
+                onReplyClick={handleOpenEvent}
+                previewOptions={previewOptions}
                 threadRootEvent={threadMeta?.rootEvent}
                 senders={localEventSenders}
                 messageBatch={messageBatch}

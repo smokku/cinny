@@ -22,57 +22,40 @@ import { rContent, rUnsigned } from '../../../client/reader';
 import { TimelineView } from '../../../client/room';
 import { RenderInlineContent } from '../RenderInlineContent';
 import { FailedToLoadContent, RedactedContent } from './MsgTypeRenderers';
-import { HoverUnderline } from '../../styles/Text.css';
 import { useObservableValueOptionally } from '../../hooks/useObservableValue';
 import { getLatestEditEvent } from '../../utils/room';
 import { MessageContent } from '../MessageContent';
 import { useClient } from '../../hooks/useClient';
 
 type ReplyMessageProps = {
+  eventId: string;
   username?: ReactNode;
   usernameColor?: string;
   children: ReactNode;
-  onClick?: () => void;
+  onClick: () => void;
 };
-export function ReplyMessage({ username, usernameColor, onClick, children }: ReplyMessageProps) {
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!onClick) return;
-
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onClick();
-    }
-  };
-
-  const handleClick: MouseEventHandler = (evt) => {
-    const target = evt.target as HTMLElement;
-
-    if (target.closest('a')) {
-      evt.stopPropagation();
-      return;
-    }
-
-    onClick?.();
-  };
-
-  const commonProps = onClick
-    ? {
-        role: 'button' as const,
-        tabIndex: 0,
-        onClick: handleClick,
-        onKeyDown: handleKeyDown,
-        className: HoverUnderline,
-        style: { cursor: 'pointer' },
-      }
-    : {};
-
+export function ReplyMessage({
+  eventId,
+  username,
+  usernameColor,
+  onClick,
+  children,
+}: ReplyMessageProps) {
   return (
-    <Box alignItems="Center" gap="100">
+    <Box
+      as="button"
+      type="button"
+      alignItems="Center"
+      gap="100"
+      data-event-id={eventId}
+      onClick={onClick}
+      style={{ textAlign: 'start', cursor: 'pointer' }}
+    >
       <Box shrink="No" gap="0" alignItems="Center" style={{ maxWidth: toRem(120) }}>
         <Icon style={{ color: usernameColor }} size="100" src={Icons.ReplyArrow} filled />
         {username}
       </Box>
-      <Box {...commonProps}>{children}</Box>
+      <Box>{children}</Box>
     </Box>
   );
 }
@@ -80,7 +63,7 @@ export function ReplyMessage({ username, usernameColor, onClick, children }: Rep
 type ReplyProps = {
   roomId: string;
   eventId: string;
-  onClick?: (replyId: string) => void;
+  onClick: (replyId: string) => void;
   onUserClick?: MouseEventHandler<HTMLButtonElement>;
   getMemberPowerTag?: GetMemberPowerTag;
   accessibleTagColors?: Map<string, string>;
@@ -159,20 +142,16 @@ export function Reply({
     );
   };
 
-  const replyClick = onClick ? () => onClick(eventId) : undefined;
-
   return (
     <ReplyMessage
-      onClick={replyClick}
+      onClick={() => onClick(eventId)}
       usernameColor={usernameColor}
       username={
         sender && (
           <Text
-            as="button"
-            onClick={replyClick}
+            as="span"
             onContextMenu={onUserClick}
-            className={HoverUnderline}
-            style={{ color: usernameColor, cursor: 'pointer' }}
+            style={{ color: usernameColor }}
             data-user-id={sender}
             size="T300"
             truncate
@@ -181,7 +160,7 @@ export function Reply({
           </Text>
         )
       }
-      data-event-id={eventId}
+      eventId={eventId}
     >
       {replyEvent && renderEventContent(replyEvent)}
       {replyEvent === null && <FailedToLoadContent size="T300" truncate />}
