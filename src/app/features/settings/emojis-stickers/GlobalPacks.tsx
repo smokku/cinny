@@ -460,6 +460,7 @@ export function GlobalPacks({ onViewPack }: GlobalPacksProps) {
                   size="300"
                   radii="300"
                   outlined
+                  after={<Icon size="300" src={Icons.ChevronBottom} />}
                 >
                   <Text size="B300">Select</Text>
                 </Button>
