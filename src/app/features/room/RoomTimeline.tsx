@@ -429,8 +429,8 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
         hour24Clock={hour24Clock}
         dateFormatString={dateFormatString}
         bubbleOwnRight={bubbleOwnRight}
+        reply={replyJSX}
       >
-        {replyJSX}
         {redacted.has(event.event_id) ? (
           <RedactedContent />
         ) : (
