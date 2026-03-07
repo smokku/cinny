@@ -107,6 +107,13 @@ export const MessageBase = recipe({
     autoCollapse: {
       true: AutoCollapse,
     },
+    hover: {
+      true: {
+        ':hover': {
+          backgroundColor: color.Surface.ContainerHover,
+        },
+      },
+    },
     highlight: HighlightVariant,
     selected: SelectedVariant,
   },
