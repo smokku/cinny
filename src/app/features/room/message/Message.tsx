@@ -945,6 +945,7 @@ export function MessageUsername({
 }
 
 type MessageLayoutProps = {
+  context?: ReactNode;
   avatar?: ReactNode;
   username?: ReactNode;
   time?: ReactNode;
@@ -956,6 +957,7 @@ type MessageLayoutProps = {
   children: ReactNode;
 };
 export function RenderMessageLayout({
+  context,
   collapse,
   messageLayout,
   own,
@@ -986,12 +988,13 @@ export function RenderMessageLayout({
   return (
     <>
       {messageLayout === MessageLayout.Compact && (
-        <CompactLayout before={headerJSX} onContextMenu={onContextMenu}>
+        <CompactLayout context={context} before={headerJSX} onContextMenu={onContextMenu}>
           {children}
         </CompactLayout>
       )}
       {messageLayout === MessageLayout.Bubble && (
         <BubbleLayout
+          context={context}
           own={ownBubble}
           before={avatar}
           header={headerJSX}
@@ -1001,7 +1004,7 @@ export function RenderMessageLayout({
         </BubbleLayout>
       )}
       {messageLayout !== MessageLayout.Compact && messageLayout !== MessageLayout.Bubble && (
-        <ModernLayout before={avatar} onContextMenu={onContextMenu}>
+        <ModernLayout context={context} before={avatar} onContextMenu={onContextMenu}>
           {headerJSX}
           {children}
         </ModernLayout>
@@ -1457,9 +1460,8 @@ export const Message = as<'div', MessageProps>(
           />
         )}
 
-        {reply}
-
         <RenderMessageLayout
+          context={reply}
           avatar={
             !collapse &&
             messageLayout !== MessageLayout.Compact && (

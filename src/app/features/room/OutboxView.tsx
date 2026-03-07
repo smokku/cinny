@@ -121,7 +121,7 @@ function MessageSendingError({
 type MessageSendingProps = {
   outbox: LocalEventOutbox;
   sender: LocalEventSender;
-  hasReply?: boolean;
+  reply?: ReactNode;
   collapse: boolean;
   messageLayout: MessageLayout;
   messageSpacing: MessageSpacing;
@@ -139,7 +139,7 @@ type MessageSendingProps = {
 function MessageSending({
   outbox,
   sender,
-  hasReply,
+  reply,
   collapse,
   messageLayout,
   messageSpacing,
@@ -170,9 +170,10 @@ function MessageSending({
       })}
       tabIndex={0}
       space={messageSpacing}
-      collapse={collapse || hasReply}
+      collapse={collapse || !!reply}
     >
       <RenderMessageLayout
+        context={reply}
         avatar={
           !collapse &&
           messageLayout !== MessageLayout.Compact && (
@@ -340,7 +341,7 @@ export function OutboxView({
               membersAPI={membersAPI}
               messageSpacing={messageSpacing}
               messageLayout={messageLayout}
-              hasReply={!!replyEventId}
+              reply={replyJSX}
               collapse={collapse}
               onUserClick={onUserClick}
               onUsernameClick={onUsernameClick}
@@ -349,7 +350,6 @@ export function OutboxView({
               legacyUsernameColor={legacyUsernameColor || direct}
               bubbleOwnRight={bubbleOwnRight}
             >
-              {replyJSX}
               <RenderMessageContent
                 displayName={membersAPI.getName(ct.session.userId)}
                 eventType={sender.localEvent.original.type}

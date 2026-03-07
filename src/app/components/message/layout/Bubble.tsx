@@ -40,17 +40,19 @@ type BubbleLayoutProps = {
   hideBubble?: boolean;
   before?: ReactNode;
   header?: ReactNode;
+  context?: ReactNode;
   own?: boolean;
 };
 
 export const BubbleLayout = as<'div', BubbleLayoutProps>(
-  ({ hideBubble, before, header, own, children, ...props }, ref) => (
+  ({ hideBubble, before, header, context, own, children, ...props }, ref) => (
     <Box gap="300" direction={own ? 'RowReverse' : 'Row'} {...props} ref={ref}>
       <Box className={css.BubbleBefore} shrink="No">
         {before}
       </Box>
       <Box grow="Yes" direction="Column">
         {header}
+        {context}
         {hideBubble ? (
           children
         ) : (

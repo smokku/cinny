@@ -374,8 +374,8 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
         hour24Clock={hour24Clock}
         dateFormatString={dateFormatString}
         bubbleOwnRight={bubbleOwnRight}
+        reply={replyJSX}
       >
-        {replyJSX}
         {redacted.has(event.event_id) ? (
           <RedactedContent />
         ) : (
