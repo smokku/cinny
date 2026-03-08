@@ -166,6 +166,9 @@ export const ImageContent = as<'div', ImageContentProps>(
               alt={body}
               title={body}
               src={srcState.data}
+              style={
+                (info?.w ?? 0) > 0 && (info?.h ?? 0) >= 48 ? undefined : { objectFit: 'scale-down' }
+              }
               onLoad={handleLoad}
               onError={handleError}
               onClick={() => setViewer(true)}
