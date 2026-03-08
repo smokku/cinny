@@ -22,7 +22,7 @@ export const Image = style([
 export const Video = style([
   DefaultReset,
   {
-    objectFit: 'contain',
+    objectFit: 'scale-down',
     width: '100%',
     height: '100%',
   },

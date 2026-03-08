@@ -271,6 +271,18 @@ export function MNotice({
   );
 }
 
+function getMediaAttachmentSize(info?: object) {
+  const width = rInfo.w(info);
+  const height = rInfo.h(info);
+  const sourceWidth = width && width > 0 ? width : 400;
+  const sourceHeight = height && height > 0 ? height : 400;
+  const displayWidth = Math.min(sourceWidth, 400);
+  return {
+    width: toRem(displayWidth),
+    height: toRem(Math.max(48, scaleYDimension(sourceWidth, displayWidth, sourceHeight))),
+  };
+}
+
 type MImageProps = {
   content: object;
   mediaAutoLoad?: boolean;
@@ -284,15 +296,11 @@ export function MImage({ content, mediaAutoLoad, outlined }: MImageProps) {
     return <BrokenContent />;
   }
 
-  const height = scaleYDimension(rInfo.w(info) || 400, 400, rInfo.h(info) || 400);
+  const { width, height } = getMediaAttachmentSize(info);
 
   return (
-    <Attachment outlined={outlined}>
-      <AttachmentBox
-        style={{
-          height: toRem(height < 48 ? 48 : height),
-        }}
-      >
+    <Attachment outlined={outlined} style={{ width }}>
+      <AttachmentBox style={{ height }}>
         <ImageContent
           body={rContent.body(content) ?? 'Image'}
           info={info}
@@ -360,12 +368,12 @@ export function MVideo({ content, mediaAutoLoad, outlined }: MVideoProps) {
     return <BrokenContent />;
   }
 
-  const height = scaleYDimension(rInfo.w(videoInfo) || 400, 400, rInfo.h(videoInfo) || 400);
+  const { width, height } = getMediaAttachmentSize(videoInfo);
 
   const filename = rContent.filename(content) ?? rContent.body(content) ?? 'Video';
 
   return (
-    <Attachment outlined={outlined}>
+    <Attachment outlined={outlined} style={{ width }}>
       <AttachmentHeader>
         <FileHeader
           body={filename}
@@ -380,11 +388,7 @@ export function MVideo({ content, mediaAutoLoad, outlined }: MVideoProps) {
           }
         />
       </AttachmentHeader>
-      <AttachmentBox
-        style={{
-          height: toRem(height < 48 ? 48 : height),
-        }}
-      >
+      <AttachmentBox style={{ height }}>
         <VideoContent
           body={rContent.body(content) || 'Video'}
           info={videoInfo}
