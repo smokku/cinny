@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getProfile, GetProfileOK } from 'neurone/lib/api/matrix/client/v3/profile';
 import { MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
 import { ObjectReader } from 'neurone/lib/utils';
+import { sanitizeCustomHtml } from '../utils/sanitize';
 import { useClient } from './useClient';
 
 export type UserPronoun = {
@@ -51,6 +52,9 @@ export const useUserProfileRequest = (
         'chat.commet.profile_banner'?: unknown;
         'm.banner_url'?: unknown;
         'm.tz'?: unknown;
+        'us.cloke.msc4175.tz'?: unknown;
+        'moe.sable.app.bio'?: unknown;
+        'chat.commet.profile_bio'?: unknown;
         'io.fsky.nyx.pronouns': unknown;
         'm.pronouns': unknown;
         'm.biography': unknown;
@@ -64,15 +68,29 @@ export const useUserProfileRequest = (
 
     const plainBio = bioText?.find((i) => ObjectReader.string(i, 'mimetype') !== 'text/html');
     const htmlBio = bioText?.find((i) => ObjectReader.string(i, 'mimetype') === 'text/html');
-    const bioBody = ObjectReader.string(plainBio, 'body') ?? ObjectReader.string(htmlBio, 'body');
-
+    const commet = profile?.['chat.commet.profile_bio'];
+    const rawBio = profile?.['moe.sable.app.bio'];
+    const legacyHtml =
+      (typeof rawBio === 'string' ? rawBio : ObjectReader.string(rawBio, 'formatted_body')) ||
+      (typeof commet === 'string' ? commet : ObjectReader.string(commet, 'formatted_body'));
+    const formattedBody =
+      ObjectReader.string(htmlBio, 'body') ?? (plainBio ? undefined : legacyHtml);
+    const bioBody =
+      ObjectReader.string(plainBio, 'body') ??
+      (formattedBody
+        ? new DOMParser().parseFromString(sanitizeCustomHtml(formattedBody), 'text/html').body
+            .textContent
+        : ObjectReader.string(commet, 'body'));
     return {
       avatarUrl: profile?.avatar_url || undefined,
       displayName: profile?.displayname || undefined,
-      bannerUrl:
+      bannerUrl: (
         ObjectReader.string(profile, 'm.banner_url') ??
-        ObjectReader.string(profile, 'chat.commet.profile_banner'),
-      timezone: ObjectReader.string(profile, 'm.tz')?.replace(/"/g, ''), // some client add quotes in timezone
+        ObjectReader.string(profile, 'chat.commet.profile_banner')
+      )?.replace(/^"|"$/g, ''),
+      timezone: (
+        ObjectReader.string(profile, 'm.tz') ?? ObjectReader.string(profile, 'us.cloke.msc4175.tz')
+      )?.replace(/^["']|["']$/g, ''),
       pronouns: Array.isArray(pronouns)
         ? pronouns?.map((p) => ({
             grammaticalGender: ObjectReader.string(p, 'grammatical_gender'),
@@ -83,7 +101,7 @@ export const useUserProfileRequest = (
       biography: bioBody
         ? {
             body: bioBody,
-            formattedBody: ObjectReader.string(htmlBio, 'body'),
+            formattedBody,
           }
         : undefined,
     };
