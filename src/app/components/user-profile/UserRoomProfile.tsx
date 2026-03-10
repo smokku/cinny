@@ -54,6 +54,7 @@ import {
   usePowerLevelTags,
   usePowerLevelTagsState,
 } from '../../hooks/usePowerLevelTags';
+import { useGetNickname } from '../../hooks/useNickname';
 import { useUserProfile } from '../../hooks/useUserProfile';
 
 type UserRoomProfileProps = {
@@ -90,7 +91,7 @@ export function UserRoomProfile({ userId }: UserRoomProfileProps) {
   const membership = getMembership();
 
   const server = getMxIdServer(userId);
-  const displayName = getName();
+  const displayName = useGetNickname()(userId) ?? getName();
   const avatarMxc = getAvatar();
   const avatarUrl = avatarMxc
     ? mxcToHttp(ct.session.baseUrl, avatarMxc, useAuthentication).url()

@@ -11,6 +11,7 @@ import { createContext, useContext, useMemo } from 'react';
 import { PendingObservableResult } from 'neurone/lib/utils/observable';
 import { RoomMembership } from 'neurone/lib/api/types';
 import { ObjectReader } from 'neurone/lib/utils';
+import { useGetNickname } from './useNickname';
 import { useClient } from './useClient';
 import { useObservableValuePromise } from './useObservableValue';
 import { getJoinRoomMemberId, JoinRoomMemberObject } from '../../client/storage/collections';
@@ -46,6 +47,8 @@ export type GetRoomMemberIsNewChnageCallback = (userId: string) => boolean;
 export type RoomMembersAPI = {
   getMember: GetRoomMemberCallback;
   getName: GetRoomMemberNameCallback;
+  getPublicName: GetRoomMemberNameCallback;
+  getNickname: ReturnType<typeof useGetNickname>;
   getAvatar: GetRoomMemberAvatarCallback;
   getMembership: GetRoomMemberMembershipCallback;
   getMemberChangeType: GetRoomMemberMemberChangeTypeCallback;
@@ -58,6 +61,7 @@ class MembersAPI implements RoomMembersAPI {
   public userIdToMemberEvent: Record<string, JoinRoomMemberObject>;
 
   constructor(
+    public readonly getNickname: ReturnType<typeof useGetNickname>,
     public readonly memberEventsResult: PendingObservableResult<JoinRoomMemberObject[]>,
     uIdToMemberEvent?: Record<string, JoinRoomMemberObject>
   ) {
@@ -74,7 +78,9 @@ class MembersAPI implements RoomMembersAPI {
     return member;
   };
 
-  getName = (userId: string): string => {
+  getName = (userId: string): string => this.getNickname(userId) ?? this.getPublicName(userId);
+
+  getPublicName = (userId: string): string => {
     const member = this.getMember(userId);
 
     const content = member?.event.content;
@@ -174,10 +180,11 @@ class MembersAPIWithCache extends MembersAPI implements RoomMembersAPI {
   constructor(
     private readonly memberCache: MemberCache,
     private readonly roomId: string,
+    getNickname: ReturnType<typeof useGetNickname>,
     memberEventsResult: PendingObservableResult<JoinRoomMemberObject[]>,
     uIdToMemberEvent?: Record<string, JoinRoomMemberObject>
   ) {
-    super(memberEventsResult, uIdToMemberEvent);
+    super(getNickname, memberEventsResult, uIdToMemberEvent);
   }
 
   override getMember = (userId: string): JoinRoomMemberObject | undefined => {
@@ -192,6 +199,7 @@ class MembersAPIWithCache extends MembersAPI implements RoomMembersAPI {
 
 export const useCreateRoomMembersAPI = (roomId: string): RoomMembersAPI => {
   const ct = useClient();
+  const getNickname = useGetNickname();
   const memberEventsPromise = useMemo(
     () => ct.storage.joinRoomMember.observableRead.queryIndex('roomId', roomId),
     [ct, roomId]
@@ -199,7 +207,10 @@ export const useCreateRoomMembersAPI = (roomId: string): RoomMembersAPI => {
 
   const memberEventsResult = useObservableValuePromise(memberEventsPromise);
 
-  const api = useMemo(() => new MembersAPI(memberEventsResult), [memberEventsResult]);
+  const api = useMemo(
+    () => new MembersAPI(getNickname, memberEventsResult),
+    [getNickname, memberEventsResult]
+  );
   return api;
 };
 
@@ -222,6 +233,7 @@ export const useRoomMembersAPIWithCache = (roomId: string, api: RoomMembersAPI):
       new MembersAPIWithCache(
         ct.memberCache,
         roomId,
+        api.getNickname,
         api.memberEventsResult,
         api.userIdToMemberEvent
       ),
@@ -233,6 +245,7 @@ export const useRoomMembersAPIWithCache = (roomId: string, api: RoomMembersAPI):
 
 export const useRoomMembers = (roomId: string, users: string[]) => {
   const ct = useClient();
+  const getNickname = useGetNickname();
   const memberEventsPromise = useMemo(
     () =>
       ct.storage.joinRoomMember.observableRead.getMultiple(
@@ -252,6 +265,6 @@ export const useRoomMembers = (roomId: string, users: string[]) => {
     return memberEventsResult;
   }, [memberEventsResult]);
 
-  const api = useMemo(() => new MembersAPI(memberEvents), [memberEvents]);
+  const api = useMemo(() => new MembersAPI(getNickname, memberEvents), [getNickname, memberEvents]);
   return api;
 };

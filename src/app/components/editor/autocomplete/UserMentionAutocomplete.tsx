@@ -104,7 +104,7 @@ export function UserMentionAutocomplete({
 
   const [result, search, resetSearch] = useAsyncSearch(
     members,
-    useCallback((m, q) => getMemberSearchStr(m, q, membersAPI.getName), [membersAPI.getName]),
+    useCallback((m, q) => getMemberSearchStr(m, q, membersAPI), [membersAPI]),
     SEARCH_OPTIONS
   );
 
@@ -140,7 +140,7 @@ export function UserMentionAutocomplete({
         return;
       }
       const roomMember = autoCompleteMembers[0];
-      handleAutocomplete(roomMember.userId, membersAPI.getName(roomMember.userId));
+      handleAutocomplete(roomMember.userId, membersAPI.getPublicName(roomMember.userId));
     });
   });
 
@@ -176,9 +176,13 @@ export function UserMentionAutocomplete({
               as="button"
               radii="300"
               onKeyDown={(evt: ReactKeyboardEvent<HTMLButtonElement>) =>
-                onTabPress(evt, () => handleAutocomplete(roomMember.userId, name))
+                onTabPress(evt, () =>
+                  handleAutocomplete(roomMember.userId, membersAPI.getPublicName(roomMember.userId))
+                )
               }
-              onClick={() => handleAutocomplete(roomMember.userId, name)}
+              onClick={() =>
+                handleAutocomplete(roomMember.userId, membersAPI.getPublicName(roomMember.userId))
+              }
               after={
                 <Text size="T200" priority="300" truncate>
                   {roomMember.userId}

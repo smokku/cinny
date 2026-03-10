@@ -31,6 +31,7 @@ import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { putAccountData } from 'neurone/lib/api/matrix/client/v3/user';
 import FocusTrap from 'focus-trap-react';
 import { isKeyHotkey } from 'is-hotkey';
+import { NicknameMenuItem } from './NicknameMenuItem';
 import { useRoom } from '../../hooks/useRoom';
 import { CutoutCard } from '../cutout-card';
 import { SettingTile } from '../setting-tile';
@@ -485,6 +486,7 @@ export function OptionsButton({ userId, canBan, canInvite, canKick }: UserModera
                 </>
               )}
               <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
+                <NicknameMenuItem userId={userId} requestClose={close} />
                 <MenuItem
                   variant="Surface"
                   fill="Soft"

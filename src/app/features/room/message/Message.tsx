@@ -57,6 +57,7 @@ import {
 } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import classNames from 'classnames';
+import { NicknameMenuItem } from '../../../components/user-profile/NicknameMenuItem';
 import {
   AvatarBase,
   BubbleLayout,
@@ -1429,6 +1430,13 @@ export const Message = as<'div', MessageProps>(
                     )}
                     <MessageCopyLinkItem eventId={event.event_id} onClose={closeMenu} />
                     {canPinEvent && <MessagePinItem eventId={event.event_id} onClose={closeMenu} />}
+                    {senderId !== ct.session.userId && (
+                      <NicknameMenuItem
+                        userId={senderId}
+                        placeholder={senderDisplayName}
+                        requestClose={closeMenu}
+                      />
+                    )}
                   </Box>
                   {((!redacted && canDelete) || event.sender !== ct.session.userId) && (
                     <>

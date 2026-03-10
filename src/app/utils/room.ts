@@ -16,6 +16,7 @@ import { MentionsContent, MsgType, ReactionContent, RelationType } from '../../t
 import { ClientContext } from '../../client/context';
 import { rContent, rInReplyTo, rRelatesTo, rUnsigned } from '../../client/reader';
 import { replaced } from '../../client/room/relations';
+import type { RoomMembersAPI } from '../hooks/useRoomMembers';
 import { TimelineView } from '../../client/room';
 
 export const isCallRoom = (roomType?: string) => roomType === 'org.matrix.msc3417.call';
@@ -159,10 +160,11 @@ export const roomMemberContentMembership = (content: object): RoomMembership | u
 export const getMemberSearchStr = (
   member: JoinRoomMemberObject,
   query: string,
-  getName: (mxId: string) => string
+  members: Pick<RoomMembersAPI, 'getName' | 'getPublicName'>
 ): string[] => [
-  getName(member.userId),
-  query.startsWith('@') || query.indexOf(':') > -1 ? member.userId : getName(member.userId),
+  members.getName(member.userId),
+  members.getPublicName(member.userId),
+  ...(query.startsWith('@') || query.includes(':') ? [member.userId] : []),
 ];
 
 export const getReactionContent = (eventId: string, key: string, shortcode?: string) => ({
