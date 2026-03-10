@@ -42,6 +42,7 @@ import {
   PageHeroSection,
 } from '../../../components/page';
 import { SequenceCard } from '../../../components/sequence-card';
+import { useGetNickname } from '../../../hooks/useNickname';
 import { nameInitials } from '../../../utils/common';
 import { RoomAvatar } from '../../../components/room-avatar';
 import { addRoomIdToMDirect, rateLimitedActions } from '../../../utils/matrix';
@@ -93,6 +94,7 @@ function InviteCard({
   onNavigate,
   hideAvatar,
 }: InviteCardProps) {
+  const nickname = useGetNickname()(invite.senderId);
   const ct = useClient();
 
   const [viewTopic, setViewTopic] = useState(false);
@@ -254,7 +256,7 @@ function InviteCard({
         <Box gap="200" alignItems="Baseline">
           <Box grow="Yes">
             <Text size="T200" priority="300">
-              From: <b>{invite.senderId}</b>
+              From: <b>{nickname ?? invite.senderId}</b>
             </Text>
           </Box>
           {typeof invite.inviteTs === 'number' && invite.inviteTs !== 0 && (

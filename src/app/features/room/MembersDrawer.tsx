@@ -60,7 +60,6 @@ import { ContainerColor } from '../../styles/ContainerColor.css';
 import { useFlattenPowerTagMembers, useGetMemberPowerTag } from '../../hooks/useMemberPowerTag';
 import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { useRoom } from '../../hooks/useRoom';
-import { useMemberListName } from '../../hooks/useNickname';
 import { useClient } from '../../hooks/useClient';
 import {
   GetRoomMemberAvatarCallback,
@@ -214,7 +213,7 @@ export function MembersDrawer() {
   const getPowerLevel = useGetMemberPowerLevel(powerLevels);
 
   const membersAPI = useRoomMembersAPI();
-  const getMemberName = useMemberListName(membersAPI.getName);
+  const getMemberName = membersAPI.getName;
   const members = membersAPI.memberEventsResult.value ?? EMPTY_MEMBER_LIST;
   const loadingFromMemory = membersAPI.memberEventsResult.pending;
 
@@ -243,10 +242,7 @@ export function MembersDrawer() {
 
   const [result, search, resetSearch] = useAsyncSearch(
     filteredMembers,
-    useCallback(
-      (m, query) => [...getMemberSearchStr(m, query, membersAPI.getName), getMemberName(m.userId)],
-      [membersAPI.getName, getMemberName]
-    ),
+    useCallback((m, query) => getMemberSearchStr(m, query, membersAPI), [membersAPI]),
     SEARCH_OPTIONS
   );
   if (!result && searchInputRef.current?.value) search(searchInputRef.current.value);

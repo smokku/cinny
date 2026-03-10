@@ -615,7 +615,7 @@ export const useUsernameClickHandler = (editor: Editor) => {
         console.warn('Button should have "data-user-id" attribute!');
         return;
       }
-      const name = membersAPI.getName(userId);
+      const name = membersAPI.getPublicName(userId);
       editor.insertNode(
         createMentionElement(
           userId,

@@ -22,6 +22,7 @@ import { CommandElement, EmoticonElement, LinkElement, MentionElement } from './
 import { getBeginCommand } from './utils';
 import { BlockType } from './types';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
+import { useGetNickname } from '../../hooks/useNickname';
 import { useClient } from '../../hooks/useClient';
 import { mxcToHttp } from '../../../client/mxcToHttp';
 
@@ -42,6 +43,7 @@ function RenderMentionElement({
 }: { element: MentionElement } & RenderElementProps) {
   const selected = useSelected();
   const focused = useFocused();
+  const nickname = useGetNickname()(element.id);
 
   return (
     <span
@@ -52,7 +54,7 @@ function RenderMentionElement({
       })}
       contentEditable={false}
     >
-      {element.name}
+      {nickname ? `@${nickname}` : element.name}
       {children}
     </span>
   );
