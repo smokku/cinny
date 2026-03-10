@@ -87,6 +87,8 @@ import { useRoomPinnedEvents } from '../../../hooks/useRoomPinnedEvents';
 import { MemberPowerTag, MessageEvent, StateEventType } from '../../../../types/matrix/room';
 import { PowerIcon } from '../../../components/power';
 import colorMXID from '../../../../util/colorMXID';
+import { useUserProfileRequest } from '../../../hooks/useUserProfile';
+import { useSetting } from '../../../state/hooks/settings';
 import { getPowerTagIconSrc } from '../../../hooks/useMemberPowerTag';
 import { useClient } from '../../../hooks/useClient';
 import { useRoom } from '../../../hooks/useRoom';
@@ -865,6 +867,30 @@ export function MessageAvatar({
   );
 }
 
+function SenderPronouns({ userId, usernameColor }: { userId: string; usernameColor?: string }) {
+  const ct = useClient();
+  const profile = useUserProfileRequest(userId, ct.requestAuthJSON, true);
+  const pronounSummaries = profile?.pronouns
+    ?.map((p) => p.summary?.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  if (!pronounSummaries?.length) return null;
+  return (
+    <Text
+      as="span"
+      size="T200"
+      priority="300"
+      style={{
+        border: `${config.borderWidth.B300} solid ${usernameColor ?? color.Surface.ContainerLine}`,
+        borderRadius: config.radii.Pill,
+        padding: `0 ${config.space.S100}`,
+      }}
+    >
+      {pronounSummaries.join(', ')}
+    </Text>
+  );
+}
+
 export function MessageUsername({
   userId,
   displayName,
@@ -895,6 +921,7 @@ export function MessageUsername({
     ? getPowerTagIconSrc(ct, useAuthentication, memberPowerTag.icon)
     : undefined;
 
+  const [showPronouns] = useSetting('showPronouns');
   const usernameColor = legacyUsernameColor ? colorMXID(userId) : tagColor;
 
   return (
@@ -910,6 +937,7 @@ export function MessageUsername({
           <UsernameBold>{displayName}</UsernameBold>
         </Text>
       </Username>
+      {showPronouns && <SenderPronouns userId={userId} usernameColor={usernameColor} />}
       {tagIconSrc && <PowerIcon size="100" iconSrc={tagIconSrc} />}
     </Box>
   );

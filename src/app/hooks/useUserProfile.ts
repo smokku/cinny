@@ -36,7 +36,8 @@ export type UserProfile = {
 
 export const useUserProfileRequest = (
   userId: string,
-  request: MatrixRequest
+  request: MatrixRequest,
+  reuseCachedProfile = false
 ): UserProfile | undefined => {
   const fetchProfile = useCallback(async (): Promise<UserProfile> => {
     const response = await request(
@@ -76,7 +77,7 @@ export const useUserProfileRequest = (
         ? pronouns?.map((p) => ({
             grammaticalGender: ObjectReader.string(p, 'grammatical_gender'),
             language: ObjectReader.string(p, 'language'),
-            summary: ObjectReader.string(p, 'summary'),
+            summary: typeof p === 'string' ? p : ObjectReader.string(p, 'summary'),
           }))
         : undefined,
       biography: bioBody
@@ -91,9 +92,9 @@ export const useUserProfileRequest = (
   const { data } = useQuery({
     queryKey: ['profile', userId],
     queryFn: fetchProfile,
-    staleTime: 0,
-    gcTime: Infinity,
-    refetchOnMount: 'always',
+    staleTime: reuseCachedProfile ? Infinity : 0,
+    gcTime: 5 * 60 * 1000,
+    refetchOnMount: reuseCachedProfile ? true : 'always',
   });
 
   return data;

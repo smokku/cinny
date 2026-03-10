@@ -53,6 +53,7 @@ export interface Settings {
   messageLayout: MessageLayout;
   bubbleOwnRight?: boolean;
   messageSpacing: MessageSpacing;
+  showPronouns: boolean;
   mediaAutoLoad: boolean;
   urlPreview: boolean;
   encUrlPreview: boolean;
@@ -91,6 +92,7 @@ const defaultSettings: Settings = {
   messageLayout: 0,
   bubbleOwnRight: false,
   messageSpacing: '400',
+  showPronouns: true,
   mediaAutoLoad: true,
   urlPreview: true,
   encUrlPreview: false,
@@ -124,7 +126,7 @@ export const makeSettingsAtom = (userId: string): SettingsAtom => {
       }
       // end of migration
 
-      return getLocalStorageItem<Settings>(key, migrateSettings);
+      return { ...defaultSettings, ...getLocalStorageItem<Settings>(key, migrateSettings) };
     },
     (key, settings) => {
       setLocalStorageItem(key, settings);
