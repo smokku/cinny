@@ -60,6 +60,7 @@ import { ContainerColor } from '../../styles/ContainerColor.css';
 import { useFlattenPowerTagMembers, useGetMemberPowerTag } from '../../hooks/useMemberPowerTag';
 import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { useRoom } from '../../hooks/useRoom';
+import { useMemberListName } from '../../hooks/useNickname';
 import { useClient } from '../../hooks/useClient';
 import {
   GetRoomMemberAvatarCallback,
@@ -213,6 +214,7 @@ export function MembersDrawer() {
   const getPowerLevel = useGetMemberPowerLevel(powerLevels);
 
   const membersAPI = useRoomMembersAPI();
+  const getMemberName = useMemberListName(membersAPI.getName);
   const members = membersAPI.memberEventsResult.value ?? EMPTY_MEMBER_LIST;
   const loadingFromMemory = membersAPI.memberEventsResult.pending;
 
@@ -223,7 +225,7 @@ export function MembersDrawer() {
   const openProfileUserId = useUserRoomProfileState()?.userId;
 
   const membershipFilterMenu = useMembershipFilterMenu(membersAPI.getMembership);
-  const sortFilterMenu = useMemberSortMenu(membersAPI.getName);
+  const sortFilterMenu = useMemberSortMenu(getMemberName);
   const [sortFilterIndex, setSortFilterIndex] = useSetting('memberSortFilterIndex');
   const [membershipFilterIndex, setMembershipFilterIndex] = useState(0);
 
@@ -242,8 +244,8 @@ export function MembersDrawer() {
   const [result, search, resetSearch] = useAsyncSearch(
     filteredMembers,
     useCallback(
-      (m, query) => getMemberSearchStr(m, query, membersAPI.getName),
-      [membersAPI.getName]
+      (m, query) => [...getMemberSearchStr(m, query, membersAPI.getName), getMemberName(m.userId)],
+      [membersAPI.getName, getMemberName]
     ),
     SEARCH_OPTIONS
   );
@@ -450,7 +452,7 @@ export function MembersDrawer() {
                         ct={ct}
                         useAuthentication={useAuthentication}
                         member={tagOrMember}
-                        getName={membersAPI.getName}
+                        getName={getMemberName}
                         getAvatar={membersAPI.getAvatar}
                         onClick={handleMemberClick}
                         pressed={openProfileUserId === tagOrMember.userId}
