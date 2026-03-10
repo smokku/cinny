@@ -33,7 +33,24 @@ export type UserProfile = {
   timezone?: string;
   pronouns?: UserPronoun[];
   biography?: UserBiography;
+  extended?: Record<string, unknown>;
 };
+
+const knownProfileFields = new Set([
+  'avatar_url',
+  'displayname',
+  'io.fsky.nyx.pronouns',
+  'm.pronouns',
+  'us.cloke.msc4175.tz',
+  'm.tz',
+  'moe.sable.app.bio',
+  'chat.commet.profile_bio',
+  'chat.commet.profile_banner',
+  'chat.commet.profile_status',
+  'm.biography',
+  'gay.fomx.biography',
+  'm.banner_url',
+]);
 
 export const useUserProfileRequest = (
   userId: string,
@@ -82,6 +99,9 @@ export const useUserProfileRequest = (
             .textContent
         : ObjectReader.string(commet, 'body'));
     return {
+      extended: Object.fromEntries(
+        Object.entries(profile ?? {}).filter(([key]) => !knownProfileFields.has(key))
+      ),
       avatarUrl: profile?.avatar_url || undefined,
       displayName: profile?.displayname || undefined,
       bannerUrl: (

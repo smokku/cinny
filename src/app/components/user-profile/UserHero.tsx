@@ -12,6 +12,7 @@ import {
   Avatar,
   Badge,
   Box,
+  Button,
   color,
   config,
   Icon,
@@ -276,5 +277,63 @@ export function UserHeroBiography({ bio }: { bio: UserBiography }) {
         </Text>
       </Box>
     </Scroll>
+  );
+}
+
+function formatProfileValue(value: unknown): string {
+  if (value === null || value === undefined) return 'n/a';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return text.length > 128 ? `${text.slice(0, 128)}...` : text;
+}
+
+export function UserProfileFields({ fields }: { fields: Record<string, unknown> }) {
+  const [showMore, setShowMore] = useState(false);
+  const entries = Object.entries(fields);
+  if (!entries.length) return null;
+
+  return (
+    <Box direction="Column" gap="100">
+      <Button
+        variant="Secondary"
+        size="300"
+        fill="None"
+        aria-expanded={showMore}
+        onClick={() => setShowMore(!showMore)}
+        after={<Icon size="50" src={showMore ? Icons.ChevronTop : Icons.ChevronBottom} />}
+        style={{ padding: '1rem', justifyContent: 'flex-start', width: 'fit-content' }}
+      >
+        <Text size="T200" priority="400">
+          {showMore ? 'Show less' : `+ ${entries.length} more info`}
+        </Text>
+      </Button>
+
+      {showMore && (
+        <Box
+          direction="Column"
+          style={{
+            padding: config.space.S200,
+            backgroundColor: color.Surface.Container,
+            borderRadius: config.radii.R400,
+          }}
+        >
+          {entries.map(([key, value]) => (
+            <Box
+              key={key}
+              className={BreakWord}
+              direction="Column"
+              style={{ marginBottom: config.space.S100 }}
+            >
+              <Text size="T200" priority="400" style={{ letterSpacing: '0.05em' }}>
+                {key}
+              </Text>
+              <Text size="T200" priority="300">
+                {formatProfileValue(value)}
+              </Text>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
   );
 }

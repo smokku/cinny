@@ -17,6 +17,7 @@ import {
   UserHeroBiography,
   UserHeroCover,
   UserHeroName,
+  UserProfileFields,
   UserTimezone,
 } from './UserHero';
 import { getMxIdServer } from '../../utils/matrix';
@@ -148,6 +149,7 @@ export function UserRoomProfile({ userId }: UserRoomProfileProps) {
               </Box>
               {profile?.biography ? <UserHeroBiography bio={profile.biography} /> : null}
               {profile?.timezone && <UserTimezone timezone={profile.timezone} />}
+              {profile?.extended && <UserProfileFields key={userId} fields={profile.extended} />}
               <Box alignItems="Center" gap="200" wrap="Wrap">
                 {server && <ServerChip server={server} />}
                 <ShareChip userId={userId} />
