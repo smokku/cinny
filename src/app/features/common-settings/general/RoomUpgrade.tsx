@@ -44,7 +44,7 @@ import {
   useAdditionalCreators,
 } from '../../../components/create-room';
 import { useAlive } from '../../../hooks/useAlive';
-import { creatorsSupported } from '../../../utils/matrix';
+import { creatorsSupported, isRoomId } from '../../../utils/matrix';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
 import { BreakWord } from '../../../styles/Text.css';
 import { useClient } from '../../../hooks/useClient';
@@ -212,7 +212,9 @@ export function RoomUpgrade({ permissions, requestClose }: RoomUpgradeProps) {
     'room_id'
   );
 
-  const replacementRoom = ObjectReader.string(tombstoneContent, 'replacement_room');
+  const rawReplacementRoom = ObjectReader.string(tombstoneContent, 'replacement_room');
+  const replacementRoom =
+    rawReplacementRoom && isRoomId(rawReplacementRoom) ? rawReplacementRoom : undefined;
   const tombstoneBody = ObjectReader.string(tombstoneContent, 'body');
 
   const canUpgrade = permissions.stateEvent(StateEventType.RoomTombstone, ct.session.userId);
