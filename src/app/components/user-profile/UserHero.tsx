@@ -12,6 +12,7 @@ import {
   Avatar,
   Badge,
   Box,
+  color,
   config,
   Icon,
   Icons,
@@ -19,6 +20,7 @@ import {
   Overlay,
   OverlayBackdrop,
   OverlayCenter,
+  Scroll,
   Text,
 } from 'folds';
 import classNames from 'classnames';
@@ -28,7 +30,7 @@ import * as css from './styles.css';
 import { UserAvatar } from '../user-avatar';
 import colorMXID from '../../../util/colorMXID';
 import { getMxIdLocalPart } from '../../utils/matrix';
-import { BreakWord, HoverUnderline, LineClamp3, PreWrap } from '../../styles/Text.css';
+import { BreakWord, LineClamp3, PreWrap } from '../../styles/Text.css';
 import { UserPresence } from '../../hooks/useUserPresence';
 import { AvatarPresence, PresenceBadge } from '../presence';
 import { ImageViewer } from '../image-viewer';
@@ -36,7 +38,12 @@ import { stopPropagation } from '../../utils/keyboard';
 import { LINKIFY_OPTS } from '../../plugins/react-custom-html-parser';
 import { useSetting } from '../../state/hooks/settings';
 import { UserBiography, UserPronoun } from '../../hooks/useUserProfile';
-import { RoomTopicViewer } from '../room-topic-viewer';
+import { RenderBody } from '../message/RenderBody';
+import { useRoom } from '../../hooks/useRoom';
+import { useRoomHeroes } from '../../hooks/storage/useRoomHeros';
+import { useGetRoomName } from '../../hooks/storage/useGetRoomName';
+import { useCreateRoomMembersAPI } from '../../hooks/useRoomMembers';
+import { useMessageParserOptions } from '../../hooks/useMessageParserOptions';
 
 export function UserHero({ children }: { children: ReactNode }) {
   return (
@@ -226,34 +233,44 @@ export function UserHeroName({ displayName, userId, pronouns, showFullId }: User
 }
 
 export function UserHeroBiography({ bio }: { bio: UserBiography }) {
-  const [view, setView] = useState(false);
+  const roomId = useRoom();
+  const members = useCreateRoomMembersAPI(roomId);
+  const getRoomHeroes = useRoomHeroes();
+  const getRoomName = useGetRoomName(getRoomHeroes);
+  const { htmlReactParserOptions, linkifyOpts } = useMessageParserOptions(
+    roomId,
+    getRoomName,
+    members.getName
+  );
 
   return (
-    <>
-      <Text
-        as="button"
-        type="button"
-        onClick={() => setView(true)}
-        className={classNames(BreakWord, PreWrap, LineClamp3, HoverUnderline)}
-        size="T200"
-      >
-        {bio.body}
-      </Text>
-      <Overlay open={view} backdrop={<OverlayBackdrop />}>
-        <OverlayCenter>
-          <FocusTrap
-            focusTrapOptions={{
-              initialFocus: false,
-              clickOutsideDeactivates: true,
-              onDeactivate: () => setView(false),
-              escapeDeactivates: stopPropagation,
-            }}
-          >
-            {/* TODO: create new component to render formatted body */}
-            <RoomTopicViewer name="Bio" topic={bio.body} requestClose={() => setView(false)} />
-          </FocusTrap>
-        </OverlayCenter>
-      </Overlay>
-    </>
+    <Scroll
+      data-profile-bio
+      direction="Vertical"
+      variant="SurfaceVariant"
+      visibility="Always"
+      size="300"
+      style={{
+        backgroundColor: color.Background.Container,
+        borderRadius: config.radii.R400,
+        maxHeight: '200px',
+      }}
+    >
+      <Box style={{ padding: config.space.S200, wordBreak: 'break-word' }}>
+        <Text
+          as="div"
+          size="T200"
+          priority="400"
+          className={bio.formattedBody ? undefined : PreWrap}
+        >
+          <RenderBody
+            body={bio.body}
+            customBody={bio.formattedBody || undefined}
+            htmlReactParserOptions={htmlReactParserOptions}
+            linkifyOpts={linkifyOpts}
+          />
+        </Text>
+      </Box>
+    </Scroll>
   );
 }

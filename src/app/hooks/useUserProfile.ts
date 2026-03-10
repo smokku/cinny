@@ -98,12 +98,13 @@ export const useUserProfileRequest = (
             summary: typeof p === 'string' ? p : ObjectReader.string(p, 'summary'),
           }))
         : undefined,
-      biography: bioBody
-        ? {
-            body: bioBody,
-            formattedBody,
-          }
-        : undefined,
+      biography:
+        bioBody || formattedBody
+          ? {
+              body: bioBody ?? '',
+              formattedBody,
+            }
+          : undefined,
     };
   }, [request, userId]);
 
