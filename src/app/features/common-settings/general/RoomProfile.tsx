@@ -25,8 +25,7 @@ import Linkify from 'linkify-react';
 import classNames from 'classnames';
 import { putStateEvent } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
-import { ObjectReader } from 'neurone/lib/utils';
-import { useRoomStateEvent } from '../../../hooks/storage/useRoomStateEvent';
+import { useRoomBanner } from '../../../hooks/useRoomBanner';
 import { BannerPreview } from '../../../components/BannerPreview';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
@@ -417,8 +416,7 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
   const roomToTopic = useObservableValue(ct.roomToTopic);
   const roomToJoinRule = useObservableValue(ct.roomToJoinRule);
 
-  const bannerEvent = useRoomStateEvent(roomId, StateEventType.RoomBanner, '');
-  const banner = ObjectReader.string(bannerEvent.value?.event.content, 'url');
+  const banner = useRoomBanner(roomId);
   const avatar = roomToAvatar.get(roomId);
   const direct = useObservableValue(ct.directRooms).has(roomId);
   const getRoomHeroes = useRoomHeroes();
