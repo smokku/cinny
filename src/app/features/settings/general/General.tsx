@@ -1002,6 +1002,7 @@ function Messages() {
   const [messageLayout] = useSetting('messageLayout');
   const [bubbleOwnRight, setBubbleOwnRight] = useSetting('bubbleOwnRight');
   const [legacyUsernameColor, setLegacyUsernameColor] = useSetting('legacyUsernameColor');
+  const [showPronouns, setShowPronouns] = useSetting('showPronouns');
   const [mediaAutoLoad, setMediaAutoLoad] = useSetting('mediaAutoLoad');
   const [urlPreview, setUrlPreview] = useSetting('urlPreview');
   const [encUrlPreview, setEncUrlPreview] = useSetting('encUrlPreview');
@@ -1053,6 +1054,12 @@ function Messages() {
               onChange={(v) => setMediaAutoLoad(!v)}
             />
           }
+        />
+      </SequenceCard>
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Show Pronouns"
+          after={<Switch variant="Primary" value={showPronouns} onChange={setShowPronouns} />}
         />
       </SequenceCard>
       <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
