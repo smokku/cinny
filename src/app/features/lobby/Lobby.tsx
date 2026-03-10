@@ -8,7 +8,19 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { MouseEventHandler, useCallback, useMemo, useRef, useState } from 'react';
-import { Box, Chip, Icon, IconButton, Icons, Line, Scroll, Spinner, Text, config } from 'folds';
+import {
+  Box,
+  Chip,
+  Icon,
+  IconButton,
+  Icons,
+  Line,
+  Scroll,
+  Spinner,
+  Text,
+  color,
+  config,
+} from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useNavigate } from 'react-router-dom';
@@ -18,6 +30,9 @@ import { putStateEvent } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { ObjectReader } from 'neurone/lib/utils';
 import { putAccountData } from 'neurone/lib/api/matrix/client/v3/user';
+import { mxcToHttp } from '../../../client/mxcToHttp';
+import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
+import { useRoomBanner } from '../../hooks/useRoomBanner';
 import { useSpace } from '../../hooks/useSpace';
 import { Page, PageContent, PageContentCenter, PageHeroSection } from '../../components/page';
 import {
@@ -177,6 +192,12 @@ export function Lobby() {
   const membersAPI = useCreateRoomMembersAPI(spaceId);
   const membersPending = usePendingMembers(spaceId);
   usePendingMemberLoader(spaceId, membersPending);
+
+  const useAuthentication = useMediaAuthentication();
+  const bannerMxc = useRoomBanner(spaceId);
+  const bannerUrl = bannerMxc
+    ? mxcToHttp(ct.session.baseUrl, bannerMxc, useAuthentication).url()
+    : undefined;
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLDivElement>(null);
@@ -524,7 +545,22 @@ export function Lobby() {
                           height: virtualizer.getTotalSize(),
                         }}
                       >
-                        <PageHeroSection ref={heroSectionRef} style={{ paddingTop: 0 }}>
+                        <PageHeroSection
+                          ref={heroSectionRef}
+                          style={{
+                            paddingTop: bannerUrl ? undefined : 0,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                            backgroundRepeat: 'no-repeat',
+                            backgroundImage: bannerUrl
+                              ? `linear-gradient(to bottom, transparent, ${color.Surface.Container}), url(${bannerUrl})`
+                              : undefined,
+                            maxWidth: bannerUrl ? 'unset' : undefined,
+                            textShadow: bannerUrl
+                              ? `1px 1px 0px ${color.Surface.Container}, -1px -1px 0px ${color.Surface.Container}, 1px -1px 0px ${color.Surface.Container}, -1px 1px 0px ${color.Surface.Container}`
+                              : undefined,
+                          }}
+                        >
                           <LobbyHero />
                         </PageHeroSection>
                         {vItems.map((vItem) => {
