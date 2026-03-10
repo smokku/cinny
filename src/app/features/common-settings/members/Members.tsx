@@ -56,6 +56,7 @@ import { useSpaceOptionally } from '../../../hooks/useSpace';
 import { useFlattenPowerTagMembers, useGetMemberPowerTag } from '../../../hooks/useMemberPowerTag';
 import { useRoomCreators } from '../../../hooks/useRoomCreators';
 import { getMouseEventCords } from '../../../utils/dom';
+import { useMemberListName } from '../../../hooks/useNickname';
 import { useClient } from '../../../hooks/useClient';
 import { usePendingMembers } from '../../../hooks/usePendingMembers';
 import { JoinRoomMemberObject } from '../../../../client/storage/collections';
@@ -87,6 +88,7 @@ export function Members({ requestClose }: MembersProps) {
   const getPowerLevel = useGetMemberPowerLevel(powerLevels);
 
   const membersAPI = useRoomMembersAPI();
+  const getMemberName = useMemberListName(membersAPI.getName);
   const members = membersAPI.memberEventsResult.value ?? EMPTY_MEMBER_LIST;
   const loadingFromMemory = membersAPI.memberEventsResult.pending;
 
@@ -97,7 +99,7 @@ export function Members({ requestClose }: MembersProps) {
   const profileUser = useUserRoomProfileState();
 
   const membershipFilterMenu = useMembershipFilterMenu(membersAPI.getMembership);
-  const sortFilterMenu = useMemberSortMenu(membersAPI.getName);
+  const sortFilterMenu = useMemberSortMenu(getMemberName);
   const [sortFilterIndex, setSortFilterIndex] = useSetting('memberSortFilterIndex');
   const [membershipFilterIndex, setMembershipFilterIndex] = useState(0);
 
@@ -118,8 +120,8 @@ export function Members({ requestClose }: MembersProps) {
   const [result, search, resetSearch] = useAsyncSearch(
     filteredMembers,
     useCallback(
-      (m, query) => getMemberSearchStr(m, query, membersAPI.getName),
-      [membersAPI.getName]
+      (m, query) => [...getMemberSearchStr(m, query, membersAPI.getName), getMemberName(m.userId)],
+      [membersAPI.getName, getMemberName]
     ),
     SEARCH_OPTIONS
   );
@@ -337,7 +339,7 @@ export function Members({ requestClose }: MembersProps) {
                             aria-pressed={profileUser?.userId === tagOrMember.userId}
                             ct={ct}
                             member={tagOrMember}
-                            getName={membersAPI.getName}
+                            getName={getMemberName}
                             getAvatar={membersAPI.getAvatar}
                             useAuthentication={useAuthentication}
                             after={

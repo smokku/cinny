@@ -29,6 +29,7 @@ export enum AccountDataEvent {
 export type RoomNamePrivateContent = { name?: string };
 
 export enum AccountDataType {
+  SableNicknames = 'moe.sable.app.nicknames',
   RoomNamePrivate = 'de.gematik.msc4431.room.name.private',
   PushRules = 'm.push_rules',
   Direct = 'm.direct',
