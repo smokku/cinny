@@ -11,6 +11,7 @@ import React, { useCallback } from 'react';
 import { Box, Text, Switch, Button, color, Spinner } from 'folds';
 import { postPushersSet } from 'neurone/lib/api/matrix/client/v3/pushers';
 import { PusherData } from 'neurone/lib/api/types';
+import { clientBranding, useClientConfig } from '../../../hooks/useClientConfig';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -21,6 +22,7 @@ import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useClient } from '../../../hooks/useClient';
 
 function EmailNotification() {
+  const branding = clientBranding(useClientConfig());
   const ct = useClient();
   const [result, refreshResult] = useEmailNotifications();
 
@@ -38,7 +40,7 @@ function EmailNotification() {
                 device_display_name: email,
                 lang: 'en',
                 data: {
-                  brand: 'Cinny', // brand field is not in spec.
+                  brand: branding.name, // brand field is not in spec.
                 } as PusherData,
                 append: true,
               },
@@ -56,7 +58,7 @@ function EmailNotification() {
           })
         );
       },
-      [ct]
+      [ct, branding.name]
     )
   );
 

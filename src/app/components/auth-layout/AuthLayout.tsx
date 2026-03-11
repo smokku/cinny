@@ -13,11 +13,20 @@ import classNames from 'classnames';
 
 import * as css from './styles.css';
 import * as PatternsCss from '../../styles/Patterns.css';
+import { clientBranding, useClientConfig } from '../../hooks/useClientConfig';
 import CinnySVG from '../../../../public/res/svg/cinny.svg';
 import { AuthFooter } from './AuthFooter';
 
 export function AuthLogo({ large }: { large?: boolean }) {
-  return <img className={css.AuthLogo({ large })} src={CinnySVG} alt="Cinny Logo" />;
+  const branding = clientBranding(useClientConfig());
+  return (
+    <img
+      className={css.AuthLogo({ large })}
+      src={branding.logo}
+      alt={`${branding.name} Logo`}
+      style={branding.logo !== CinnySVG ? { width: 'auto', borderRadius: 0 } : undefined}
+    />
+  );
 }
 
 type AuthLayoutProps = {

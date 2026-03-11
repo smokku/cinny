@@ -20,6 +20,7 @@ import {
   config,
 } from 'folds';
 import React, { useCallback, useEffect } from 'react';
+import { clientBranding, useClientConfig } from '../../../hooks/useClientConfig';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { LoginError, login, useLoginComplete } from './loginUtil';
@@ -53,6 +54,7 @@ type TokenLoginProps = {
   token: string;
 };
 export function TokenLogin({ token }: TokenLoginProps) {
+  const { deviceDisplayName } = clientBranding(useClientConfig());
   const discovery = useAutoDiscoveryInfo();
   const baseUrl = discovery['m.homeserver'].base_url;
 
@@ -64,11 +66,11 @@ export function TokenLogin({ token }: TokenLoginProps) {
     startLogin(baseUrl, {
       type: 'm.login.token',
       token,
-      initial_device_display_name: getInitialDeviceDisplayName(),
+      initial_device_display_name: getInitialDeviceDisplayName(deviceDisplayName),
     }).then(([, data]) => {
       if (data) handleLoginComplete(data);
     });
-  }, [baseUrl, token, startLogin, handleLoginComplete]);
+  }, [baseUrl, deviceDisplayName, token, startLogin, handleLoginComplete]);
 
   const [loginError] = loginState.status === AsyncStatus.Success ? loginState.data : [];
 

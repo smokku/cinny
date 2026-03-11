@@ -21,19 +21,19 @@ export const mobileOrTablet = (): boolean => {
   return false;
 };
 
-export const getInitialDeviceDisplayName = (): string => {
+export const getInitialDeviceDisplayName = (deviceDisplayName = 'Cinny Web'): string => {
   const browserName = ua().browser.name;
   const osName = ua().os.name;
 
   if (browserName && osName) {
-    return `Cinny Web - ${ua().browser.name} (${ua().os.name})`;
+    return `${deviceDisplayName} - ${browserName} (${osName})`;
   }
   if (browserName) {
-    return `Cinny Web - ${ua().browser.name}`;
+    return `${deviceDisplayName} - ${browserName}`;
   }
   if (osName) {
-    return `Cinny Web (${ua().os.name})`;
+    return `${deviceDisplayName} (${osName})`;
   }
 
-  return 'Cinny Web';
+  return deviceDisplayName;
 };

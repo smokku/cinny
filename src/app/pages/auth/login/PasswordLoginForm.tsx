@@ -34,7 +34,7 @@ import { EMAIL_REGEX } from '../../../utils/regex';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useAuthServer } from '../../../hooks/useAuthServer';
-import { useClientConfig } from '../../../hooks/useClientConfig';
+import { clientBranding, useClientConfig } from '../../../hooks/useClientConfig';
 import { LoginError, factoryGetBaseUrl, login, useLoginComplete } from './loginUtil';
 import { PasswordInput } from '../../../components/password-input';
 import { FieldError } from '../FiledError';
@@ -119,6 +119,7 @@ type PasswordLoginFormProps = {
 export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLoginFormProps) {
   const server = useAuthServer();
   const clientConfig = useClientConfig();
+  const { deviceDisplayName } = clientBranding(clientConfig);
 
   const navigate = useNavigate();
   const setSessionUserId = useSetAtom(sessionUserIdAtom);
@@ -151,7 +152,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
         user: username,
       },
       password,
-      initial_device_display_name: getInitialDeviceDisplayName(),
+      initial_device_display_name: getInitialDeviceDisplayName(deviceDisplayName),
     }).then(([, data]) => {
       if (data) handleLoginComplete(data);
     });
@@ -176,7 +177,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
         user: mxIdUsername,
       },
       password,
-      initial_device_display_name: getInitialDeviceDisplayName(),
+      initial_device_display_name: getInitialDeviceDisplayName(deviceDisplayName),
     }).then(([, data]) => {
       if (data) handleLoginComplete(data);
     });
@@ -190,7 +191,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
         address: email,
       },
       password,
-      initial_device_display_name: getInitialDeviceDisplayName(),
+      initial_device_display_name: getInitialDeviceDisplayName(deviceDisplayName),
     }).then(([, data]) => {
       if (data) handleLoginComplete(data);
     });

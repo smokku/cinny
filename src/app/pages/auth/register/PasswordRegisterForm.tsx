@@ -21,6 +21,7 @@ import {
 } from 'folds';
 import React, { ChangeEventHandler, useCallback, useState } from 'react';
 import { PostRegisterBody } from 'neurone/lib/api/matrix/client/v3/register';
+import { clientBranding, useClientConfig } from '../../../hooks/useClientConfig';
 import { PasswordInput } from '../../../components/password-input';
 import {
   AuthResponse,
@@ -103,6 +104,7 @@ function RegisterUIAFlow({
   registerEmail,
   onRegister,
 }: RegisterUIAFlowProps) {
+  const { deviceDisplayName } = clientBranding(useClientConfig());
   const completed = useUIACompleted(authData);
   const { getStageToComplete } = useUIAFlow(authData, flow);
 
@@ -115,10 +117,10 @@ function RegisterUIAFlow({
         auth: authDict,
         password,
         username,
-        initial_device_display_name: getInitialDeviceDisplayName(),
+        initial_device_display_name: getInitialDeviceDisplayName(deviceDisplayName),
       });
     },
-    [onRegister, formData]
+    [onRegister, formData, deviceDisplayName]
   );
 
   const handleCancel = useCallback(() => {
@@ -190,6 +192,7 @@ export function PasswordRegisterForm({
   defaultEmail,
   defaultRegisterToken,
 }: PasswordRegisterFormProps) {
+  const { deviceDisplayName } = clientBranding(useClientConfig());
   const serverDiscovery = useAutoDiscoveryInfo();
   const baseUrl = serverDiscovery['m.homeserver'].base_url;
 
@@ -258,7 +261,7 @@ export function PasswordRegisterForm({
       auth: {
         session: authData.session,
       },
-      initial_device_display_name: getInitialDeviceDisplayName(),
+      initial_device_display_name: getInitialDeviceDisplayName(deviceDisplayName),
     }).then((result) => {
       const [, , data] = result;
       if (data) handleRegisterComplete(data);

@@ -34,5 +34,13 @@
   "hashRouter": {
     "enabled": false,
     "basename": "/"
+  },
+
+  "branding": {
+    "enabled": false,
+    "name": "Cinny",
+    "version": "4.10.5",
+    "logo": "",
+    "sourceUrl": "https://github.com/cinnyapp/cinny"
   }
 }
