@@ -9,6 +9,7 @@ Please see LICENSE file in root of repository for full details.
 
 import React from 'react';
 import { Box, Text, IconButton, Icon, Icons, Scroll, Button, config, toRem } from 'folds';
+import { clientBranding, useClientConfig } from '../../../hooks/useClientConfig';
 import { Page, PageContent, PageHeader } from '../../../components/page';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
@@ -21,6 +22,7 @@ type AboutProps = {
   requestClose: () => void;
 };
 export function About({ requestClose }: AboutProps) {
+  const branding = clientBranding(useClientConfig());
   const ct = useClient();
 
   const handleClearCache = () => {
@@ -51,16 +53,19 @@ export function About({ requestClose }: AboutProps) {
               <Box gap="400">
                 <Box shrink="No">
                   <img
-                    style={{ width: toRem(60), height: toRem(60) }}
-                    src={CinnySVG}
-                    alt="Cinny logo"
+                    style={{
+                      width: branding.logo === CinnySVG ? toRem(60) : undefined,
+                      height: toRem(60),
+                    }}
+                    src={branding.logo}
+                    alt={`${branding.name} logo`}
                   />
                 </Box>
                 <Box direction="Column" gap="300">
                   <Box direction="Column" gap="100">
                     <Box gap="100" alignItems="End">
-                      <Text size="H3">Cinny</Text>
-                      <Text size="T200">v5.0.3</Text>
+                      <Text size="H3">{branding.name}</Text>
+                      <Text size="T200">v{branding.version}</Text>
                     </Box>
                     <Text>Yet another matrix client.</Text>
                   </Box>
@@ -68,7 +73,7 @@ export function About({ requestClose }: AboutProps) {
                   <Box gap="200" wrap="Wrap">
                     <Button
                       as="a"
-                      href="https://github.com/cinnyapp/cinny"
+                      href={branding.sourceUrl}
                       rel="noreferrer noopener"
                       target="_blank"
                       variant="Secondary"

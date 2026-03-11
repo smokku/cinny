@@ -26,7 +26,7 @@ import { UserAvatar } from '../components/user-avatar';
 import { SessionContextProvider, useSessions } from '../hooks/useSessions';
 import { useUnauthThemeManager } from './ThemeManager';
 import { sessionUserIdAtom } from '../state/sessions';
-import { useClientConfig } from '../hooks/useClientConfig';
+import { clientBranding, useClientConfig } from '../hooks/useClientConfig';
 import {
   deleteAfterLoginRedirectPath,
   getAfterLoginRedirectPath,
@@ -126,6 +126,7 @@ function AccountCard({ session }: { session: Session }) {
 }
 
 export function AccountSelector() {
+  const branding = clientBranding(useClientConfig());
   useUnauthThemeManager();
   const navigate = useNavigate();
 
@@ -144,7 +145,7 @@ export function AccountSelector() {
           <AuthLogo large />
           <Box direction="Column" gap="100" alignItems="Center">
             <Text size="H3" priority="400" align="Center">
-              Welcome to Cinny
+              Welcome to {branding.name}
             </Text>
             <Text size="T300" priority="400" align="Center">
               Choose an account to continue.

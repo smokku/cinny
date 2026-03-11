@@ -19,6 +19,7 @@ import {
 } from 'react-router-dom';
 
 import {
+  clientBranding,
   clientAllowedServer,
   clientDefaultServer,
   useClientConfig,
@@ -138,7 +139,7 @@ export function AuthRoot() {
         <Box grow="Yes" direction="Row" gap="300" alignItems="Center">
           <AuthLogo />
           <Box grow="Yes">
-            <Text size="H3">Cinny</Text>
+            <Text size="H3">{clientBranding(clientConfig).name}</Text>
           </Box>
           {sessions.length > 0 && (
             <Chip

@@ -9,9 +9,11 @@ Please see LICENSE file in root of repository for full details.
 
 import React from 'react';
 import { Box, Text } from 'folds';
+import { clientBranding, useClientConfig } from '../../hooks/useClientConfig';
 import * as css from './styles.css';
 
 export function AuthFooter() {
+  const branding = clientBranding(useClientConfig());
   return (
     <Box className={css.AuthFooter} justifyContent="Center" gap="400" wrap="Wrap">
       <Text as="a" size="T300" href="https://cinny.in" target="_blank" rel="noreferrer">
@@ -20,11 +22,11 @@ export function AuthFooter() {
       <Text
         as="a"
         size="T300"
-        href="https://github.com/cinnyapp/cinny/releases"
+        href={`${branding.sourceUrl}/releases`}
         target="_blank"
         rel="noreferrer"
       >
-        v5.0.3
+        v{branding.version}
       </Text>
       <Text as="a" size="T300" href="https://twitter.com/cinnyapp" target="_blank" rel="noreferrer">
         Twitter
