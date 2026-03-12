@@ -1,3 +1,43 @@
+# Chromed Cinny
+
+Chromed Cinny is my personal build of Cinny. It brings together features I like
+from Cinny pull requests, backports from Sable, and some of my own work.
+This branch is based on Cinny v5.0.3.
+
+If you want to contribute, just open a PR.
+
+You can try Chromed Cinny at <https://matrix.chrome.pl/> and join the
+[public Matrix room](https://matrix.to/#/#cinny:chrome.pl).
+
+## Added
+
+- Forum rooms use threads as topics. Multiple attachments can appear as an inline media gallery.
+- Messages support formatted tables and description lists. Pinned messages have an indicator in the timeline.
+- Profiles support banners, status text, time zones, formatted bios with clickable mentions, and additional fields under **More Info**. Account settings also include **Change Password**.
+- Set private nicknames for people and use **Rename** to give a room a name only you see.
+- Upload room and space banners. Space banners appear in the lobby and above the space sidebar. The Members panel lists active integrations and groups offline members separately.
+- Appearance and message settings include a dark sidebar, large and cover-style link previews, pronouns in message headers, and filters for membership and profile changes.
+- Self-hosters can configure branding and a registration-token provider link for each homeserver in [config.json](./config.json). The installed web app can open `matrix:` links.
+
+## Changed
+
+- The sidebar profile menu shows presence and lets you change your availability and status. Up to three unread direct chats appear as avatars on the rail.
+- Direct chats use the room name, avatar, and topic when set, with the other person's profile and status as fallbacks. Opening a chat from a profile reuses an existing conversation.
+- Unread dots and notification counts propagate from threads and rooms through their parent spaces. The Inbox badge also counts unread direct messages.
+- The Inbox shows unread notifications by default, includes quoted reply previews, and offers **Show Read** and **Mark All as Read**.
+- Reply previews sit above the message. Click anywhere on a preview to jump to the original. Hover over a message for quick reactions, or choose **Copy Message** from its menu to copy the text.
+- Click a joined room's row in the lobby to open it. Room and space menus include icons, and the emoji and sticker pack selector has a dropdown chevron.
+
+## Fixed
+
+- Small image attachments keep their size. Link previews with small or missing images use the compact layout, and preview thumbnails support opening the destination in a new tab.
+- Mention autocomplete filters out ineligible members before limiting the results and discards matches for an earlier query.
+- Room and space upgrades use the server's default room version and validate replacement room IDs.
+
+Back to regular programming…
+
+---
+
 # Cinny
 <p>
     <a href="https://github.com/cinnyapp/cinny/releases">
