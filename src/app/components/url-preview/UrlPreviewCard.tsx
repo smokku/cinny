@@ -14,6 +14,8 @@ import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import { ObjectReader } from 'neurone/lib/utils';
 import { ImageOverlay } from '../ImageOverlay';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
+import { useSetting } from '../../state/hooks/settings';
+import { UrlPreviewSize } from '../../state/settings';
 import { UrlPreview, UrlPreviewContent, UrlPreviewDescription, UrlPreviewImg } from './UrlPreview';
 import {
   getIntersectionObserverEntry,
@@ -34,6 +36,7 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
     const ct = useClient();
     const useAuthentication = useMediaAuthentication();
     const [viewer, setViewer] = useState(false);
+    const [urlPreviewSize] = useSetting('urlPreviewSize');
     const [previewStatus, loadPreview] = useAsyncCallback(
       useCallback(async () => {
         const resp = await ct.requestAuthJSON(
@@ -51,7 +54,6 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
         return result;
       }, [url, ts, ct])
     );
-
     useEffect(() => {
       loadPreview();
     }, [loadPreview]);
@@ -69,16 +71,19 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
 
       const imgUrl = ogImage && mxcToHttp(ct.session.baseUrl, ogImage, useAuthentication).url();
 
+      const isBig = urlPreviewSize !== UrlPreviewSize.Compact;
+      const direction = isBig ? 'Column' : 'Row';
       const title = ObjectReader.string(prev, 'og:title');
       const description = ObjectReader.string(prev, 'og:description');
       const siteName = ObjectReader.string(prev, 'og:site_name');
 
       return (
-        <>
+        <Box direction={direction} grow="Yes" style={{ height: '100%' }}>
           {thumbUrl && (
             <UrlPreviewImg
+              urlPreviewSize={urlPreviewSize}
               src={thumbUrl}
-              alt={title}
+              alt={title ?? ''}
               title={title}
               tabIndex={0}
               onKeyDown={(evt) => onEnterOrSpace(() => setViewer(true))(evt)}
@@ -96,7 +101,7 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
               renderViewer={(p) => <ImageViewer {...p} />}
             />
           )}
-          <UrlPreviewContent>
+          <UrlPreviewContent gap={isBig ? '0' : undefined}>
             <Text
               style={linkStyles}
               truncate
@@ -117,7 +122,7 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
               <UrlPreviewDescription>{description}</UrlPreviewDescription>
             </Text>
           </UrlPreviewContent>
-        </>
+        </Box>
       );
     };
 
