@@ -50,7 +50,13 @@ import { BreakWord } from '../../../styles/Text.css';
 import { useClient } from '../../../hooks/useClient';
 
 const EMPTY_CREATORS = new Set<string>();
-function RoomUpgradeDialog({ requestClose }: { requestClose: () => void }) {
+function RoomUpgradeDialog({
+  currentRoomVersion,
+  requestClose,
+}: {
+  currentRoomVersion: string;
+  requestClose: () => void;
+}) {
   const ct = useClient();
   const roomId = useRoom();
   const alive = useAlive();
@@ -58,11 +64,15 @@ function RoomUpgradeDialog({ requestClose }: { requestClose: () => void }) {
 
   const capabilities = useCapabilities();
   const roomVersions = capabilities['m.room_versions'];
-  const [selectedRoomVersion, selectRoomVersion] = useState(roomVersions?.default ?? '1');
+  const defaultVersion = roomVersions?.default ?? '1';
+  const [selectedRoomVersion, selectRoomVersion] = useState(currentRoomVersion);
+
   useEffect(() => {
-    // capabilities load async
-    selectRoomVersion(roomVersions?.default ?? '1');
-  }, [roomVersions?.default]);
+    // capabilities load async; bump selection to server default if it's higher
+    if (parseInt(defaultVersion, 10) > parseInt(currentRoomVersion, 10)) {
+      selectRoomVersion(defaultVersion);
+    }
+  }, [defaultVersion, currentRoomVersion]);
 
   const allowAdditionalCreators = creatorsSupported(selectedRoomVersion);
   const { additionalCreators, addAdditionalCreator, removeAdditionalCreator } =
@@ -291,7 +301,12 @@ export function RoomUpgrade({ permissions, requestClose }: RoomUpgradeProps) {
           </Box>
         }
       >
-        {prompt && <RoomUpgradeDialog requestClose={() => setPrompt(false)} />}
+        {prompt && (
+          <RoomUpgradeDialog
+            currentRoomVersion={roomVersion}
+            requestClose={() => setPrompt(false)}
+          />
+        )}
       </SettingTile>
     </SequenceCard>
   );
