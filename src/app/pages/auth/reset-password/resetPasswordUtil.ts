@@ -7,7 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import { MatrixError, parseMatrixResp } from 'neurone/lib/matrix-request';
+import { MatrixError, MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
 import {
   postPassword,
   PostPasswordBody,
@@ -21,16 +21,19 @@ export type ResetPasswordResult =
   | [AuthResponse, undefined, undefined]
   | [undefined, MatrixError, undefined]
   | [undefined, undefined, ResetPasswordResponse];
-export const resetPassword = async (
-  baseUrl: string,
+export const submitPasswordChange = async (
+  requestJSON: MatrixRequest,
   requestData: PostPasswordBody
 ): Promise<ResetPasswordResult> => {
-  const requestJSON = getJSONRequest(baseUrl);
   const response = await requestJSON(postPassword({ body: requestData }));
   const [passwordError, passwordResult] = await parseMatrixResp<PostPasswordOK>(response);
 
   if (passwordError) {
-    if (passwordError.status === 401) {
+    if (
+      passwordError.status === 401 &&
+      'flows' in passwordError.data &&
+      Array.isArray(passwordError.data.flows)
+    ) {
       const authData = passwordError.data as AuthResponse;
       return [authData, undefined, undefined];
     }
@@ -38,3 +41,8 @@ export const resetPassword = async (
   }
   return [undefined, undefined, passwordResult];
 };
+
+export const resetPassword = (
+  baseUrl: string,
+  requestData: PostPasswordBody
+): Promise<ResetPasswordResult> => submitPasswordChange(getJSONRequest(baseUrl), requestData);
