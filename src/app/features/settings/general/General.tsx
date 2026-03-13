@@ -315,6 +315,7 @@ function PageZoomInput() {
 function Appearance() {
   const [systemTheme, setSystemTheme] = useSetting('useSystemTheme');
   const [monochromeMode, setMonochromeMode] = useSetting('monochromeMode');
+  const [darkSidebar, setDarkSidebar] = useSetting('darkSidebar');
   const [twitterEmoji, setTwitterEmoji] = useSetting('twitterEmoji');
 
   return (
@@ -346,6 +347,14 @@ function Appearance() {
         <SettingTile
           title="Monochrome Mode"
           after={<Switch variant="Primary" value={monochromeMode} onChange={setMonochromeMode} />}
+        />
+      </SequenceCard>
+
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Dark Sidebar"
+          description="Always use a dark background for the navigation sidebar."
+          after={<Switch variant="Primary" value={darkSidebar} onChange={setDarkSidebar} />}
         />
       </SequenceCard>
 

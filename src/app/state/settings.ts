@@ -31,6 +31,7 @@ export interface Settings {
   lightThemeId?: string;
   darkThemeId?: string;
   monochromeMode?: boolean;
+  darkSidebar?: boolean;
   isMarkdown: boolean;
   editorToolbar: boolean;
   threadEditorToolbar: boolean;
@@ -67,6 +68,7 @@ const defaultSettings: Settings = {
   lightThemeId: undefined,
   darkThemeId: undefined,
   monochromeMode: false,
+  darkSidebar: false,
   isMarkdown: true,
   editorToolbar: false,
   threadEditorToolbar: false,

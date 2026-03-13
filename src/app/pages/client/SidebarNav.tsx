@@ -8,6 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { useRef } from 'react';
+import classNames from 'classnames';
 import { Scroll } from 'folds';
 
 import {
@@ -27,12 +28,16 @@ import {
   SearchTab,
 } from './sidebar';
 import { CreateTab } from './sidebar/CreateTab';
+import { darkTheme } from '../../../colors.css';
+import { onDarkFontWeight } from '../../../config.css';
+import { useSetting } from '../../state/hooks/settings';
 
 export function SidebarNav() {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [darkSidebar] = useSetting('darkSidebar');
 
   return (
-    <Sidebar>
+    <Sidebar className={darkSidebar ? classNames(darkTheme, onDarkFontWeight) : undefined}>
       <SidebarContent
         scrollable={
           <Scroll ref={scrollRef} variant="Background" size="0">
