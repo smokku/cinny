@@ -8,13 +8,21 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Box, Icon, IconButton, Icons, Scroll, Spinner, Text, as, color, config } from 'folds';
 import { getPreviewUrl, GetPreviewUrlOK } from 'neurone/lib/api/matrix/client/v1/media';
 import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import { ObjectReader } from 'neurone/lib/utils';
 import { ImageOverlay } from '../ImageOverlay';
-import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
-import { UrlPreview, UrlPreviewContent, UrlPreviewDescription, UrlPreviewImg } from './UrlPreview';
+import { useSetting } from '../../state/hooks/settings';
+import { UrlPreviewSize } from '../../state/settings';
+import {
+  URL_PREVIEW_IMG_MAX_HEIGHT,
+  UrlPreview,
+  UrlPreviewContent,
+  UrlPreviewDescription,
+  UrlPreviewImg,
+} from './UrlPreview';
 import {
   getIntersectionObserverEntry,
   useIntersectionObserver,
@@ -34,8 +42,13 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
     const ct = useClient();
     const useAuthentication = useMediaAuthentication();
     const [viewer, setViewer] = useState(false);
-    const [previewStatus, loadPreview] = useAsyncCallback(
-      useCallback(async () => {
+    const [urlPreviewSize] = useSetting('urlPreviewSize');
+    const { data, isError } = useQuery({
+      queryKey: ['urlPreview', ct.session.baseUrl, ct.session.userId, url, ts],
+      staleTime: Infinity,
+      gcTime: 60 * 60 * 1000,
+      retry: false,
+      queryFn: async () => {
         const resp = await ct.requestAuthJSON(
           getPreviewUrl({
             searchParams: {
@@ -49,12 +62,8 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
           throw new Error(printMatrixError(err));
         }
         return result;
-      }, [url, ts, ct])
-    );
-
-    useEffect(() => {
-      loadPreview();
-    }, [loadPreview]);
+      },
+    });
 
     const renderContent = (prev: GetPreviewUrlOK) => {
       const ogImage = ObjectReader.string(prev, 'og:image');
@@ -69,16 +78,23 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
 
       const imgUrl = ogImage && mxcToHttp(ct.session.baseUrl, ogImage, useAuthentication).url();
 
+      const ogHeight = ObjectReader.number(prev, 'og:image:height');
+      const ogWidth = ObjectReader.number(prev, 'og:image:width');
+      const isBig = urlPreviewSize !== UrlPreviewSize.Compact;
+      const direction = isBig ? 'Column' : 'Row';
       const title = ObjectReader.string(prev, 'og:title');
       const description = ObjectReader.string(prev, 'og:description');
       const siteName = ObjectReader.string(prev, 'og:site_name');
 
       return (
-        <>
+        <Box direction={direction} grow="Yes" style={{ height: '100%' }}>
           {thumbUrl && (
             <UrlPreviewImg
+              urlPreviewSize={urlPreviewSize}
+              width={ogWidth}
+              height={ogHeight}
               src={thumbUrl}
-              alt={title}
+              alt={title ?? ''}
               title={title}
               tabIndex={0}
               onKeyDown={(evt) => onEnterOrSpace(() => setViewer(true))(evt)}
@@ -96,7 +112,7 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
               renderViewer={(p) => <ImageViewer {...p} />}
             />
           )}
-          <UrlPreviewContent>
+          <UrlPreviewContent gap={isBig ? '0' : undefined}>
             <Text
               style={linkStyles}
               truncate
@@ -117,17 +133,24 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
               <UrlPreviewDescription>{description}</UrlPreviewDescription>
             </Text>
           </UrlPreviewContent>
-        </>
+        </Box>
       );
     };
 
     return (
       <UrlPreview {...props} ref={ref}>
-        {previewStatus.status === AsyncStatus.Success && renderContent(previewStatus.data)}
-        {previewStatus.status === AsyncStatus.Error && renderContent({})}
-        {(previewStatus.status === AsyncStatus.Loading ||
-          previewStatus.status === AsyncStatus.Idle) && (
-          <Box grow="Yes" alignItems="Center" justifyContent="Center">
+        {data || isError ? (
+          renderContent(data ?? {})
+        ) : (
+          <Box
+            grow="Yes"
+            alignItems="Center"
+            justifyContent="Center"
+            style={{
+              minHeight:
+                urlPreviewSize === UrlPreviewSize.Compact ? undefined : URL_PREVIEW_IMG_MAX_HEIGHT,
+            }}
+          >
             <Spinner variant="Secondary" size="400" />
           </Box>
         )}
