@@ -88,17 +88,28 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
       return (
         <Box direction={direction} grow="Yes" style={{ height: '100%' }}>
           {thumbUrl && (
-            <UrlPreviewImg
-              urlPreviewSize={effectiveSize}
-              width={ogWidth}
-              height={ogHeight}
-              src={thumbUrl}
-              alt={title ?? ''}
-              title={title}
-              tabIndex={0}
-              onKeyDown={(evt) => onEnterOrSpace(() => setViewer(true))(evt)}
-              onClick={() => setViewer(true)}
-            />
+            <Box
+              as="a"
+              shrink={isBig ? undefined : 'No'}
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(evt) => {
+                if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
+                evt.preventDefault();
+                setViewer(true);
+              }}
+              onKeyDown={onEnterOrSpace(() => setViewer(true))}
+            >
+              <UrlPreviewImg
+                urlPreviewSize={effectiveSize}
+                width={ogWidth}
+                height={ogHeight}
+                src={thumbUrl}
+                alt={title || url}
+                title={title}
+              />
+            </Box>
           )}
           {imgUrl && (
             <ImageOverlay
