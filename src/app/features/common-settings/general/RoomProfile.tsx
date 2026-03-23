@@ -25,6 +25,9 @@ import Linkify from 'linkify-react';
 import classNames from 'classnames';
 import { putStateEvent } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
+import { ObjectReader } from 'neurone/lib/utils';
+import { useRoomStateEvent } from '../../../hooks/storage/useRoomStateEvent';
+import { BannerPreview } from '../../../components/BannerPreview';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
 import { useRoom } from '../../../hooks/useRoom';
@@ -46,9 +49,11 @@ import { mxcToHttp } from '../../../../client/mxcToHttp';
 
 type RoomProfileEditProps = {
   canEditAvatar: boolean;
+  canEditBanner: boolean;
   canEditName: boolean;
   canEditTopic: boolean;
   avatar?: string;
+  banner?: string;
   name: string;
   topic: string;
   joinRule?: JoinRule;
@@ -56,9 +61,11 @@ type RoomProfileEditProps = {
 };
 export function RoomProfileEdit({
   canEditAvatar,
+  canEditBanner,
   canEditName,
   canEditTopic,
   avatar,
+  banner,
   name,
   topic,
   joinRule,
@@ -98,14 +105,55 @@ export function RoomProfileEdit({
     setRoomAvatar(upload.mxc);
   }, []);
 
+  const [bannerDraft, setBannerDraft] = useState<string | null>();
+  const roomBanner = bannerDraft === undefined ? banner : bannerDraft ?? undefined;
+
+  const bannerUrl = roomBanner
+    ? mxcToHttp(ct.session.baseUrl, roomBanner, useAuthentication).url()
+    : undefined;
+
+  const [bannerImageFile, setBannerImageFile] = useState<File>();
+  const bannerFileUrl = useObjectURL(bannerImageFile);
+  const uploadingBanner = !!bannerImageFile;
+  const bannerUploadAtom = useMemo(() => {
+    if (bannerImageFile) return createUploadAtom(bannerImageFile);
+    return undefined;
+  }, [bannerImageFile]);
+
+  const pickBannerFile = useFilePicker(setBannerImageFile, false);
+
+  const handleRemoveBannerUpload = useCallback(() => {
+    setBannerImageFile(undefined);
+  }, []);
+
+  const handleBannerUploaded = useCallback((upload: UploadSuccess) => {
+    setBannerDraft(upload.mxc);
+    setBannerImageFile(undefined);
+  }, []);
+
   const [submitState, submit] = useAsyncCallback(
     useCallback(
-      async (roomAvatarMxc?: string | null, roomName?: string, roomTopic?: string) => {
+      async (
+        roomAvatarMxc?: string | null,
+        roomBannerMxc?: string | null,
+        roomName?: string,
+        roomTopic?: string
+      ) => {
         if (roomAvatarMxc !== undefined) {
           const resp = await ct.requestAuthJSON(
             putStateEvent({
               pathParams: { roomId, eventType: StateEventType.RoomAvatar, stateKey: '' },
               body: { url: roomAvatarMxc },
+            })
+          );
+          const [err] = await parseMatrixResp(resp);
+          if (err) throw new Error(err.data.error ?? err.data.errcode);
+        }
+        if (roomBannerMxc !== undefined) {
+          const resp = await ct.requestAuthJSON(
+            putStateEvent({
+              pathParams: { roomId, eventType: StateEventType.RoomBanner, stateKey: '' },
+              body: roomBannerMxc ? { url: roomBannerMxc } : {},
             })
           );
           const [err] = await parseMatrixResp(resp);
@@ -139,7 +187,7 @@ export function RoomProfileEdit({
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = (evt) => {
     evt.preventDefault();
-    if (uploadingAvatar) return;
+    if (submitting || uploadingAvatar || uploadingBanner) return;
 
     const target = evt.target as HTMLFormElement | undefined;
     const nameInput = target?.nameInput as HTMLInputElement | undefined;
@@ -149,23 +197,83 @@ export function RoomProfileEdit({
     const roomName = nameInput.value.trim();
     const roomTopic = topicTextArea.value.trim();
 
-    if (roomAvatar === avatar && roomName === name && roomTopic === topic) {
+    if (
+      roomAvatar === avatar &&
+      roomBanner === banner &&
+      roomName === name &&
+      roomTopic === topic
+    ) {
       return;
     }
 
     submit(
       roomAvatar === avatar ? undefined : roomAvatar || null,
+      !canEditBanner || roomBanner === banner ? undefined : roomBanner || null,
       roomName === name ? undefined : roomName,
       roomTopic === topic ? undefined : roomTopic
-    ).then(() => {
-      if (alive()) {
-        onClose();
-      }
-    });
+    ).then(
+      () => {
+        if (alive()) onClose();
+      },
+      () => undefined // The form displays submitState.error.
+    );
   };
 
   return (
     <Box as="form" onSubmit={handleSubmit} direction="Column" gap="400">
+      <Box direction="Column" gap="100">
+        <Text size="L400">Banner</Text>
+        <BannerPreview src={bannerFileUrl ?? bannerUrl} alt="Banner Preview" />
+        {bannerUploadAtom ? (
+          <Box gap="200" direction="Column">
+            <CompactUploadCardRenderer
+              uploadAtom={bannerUploadAtom}
+              onRemove={handleRemoveBannerUpload}
+              onComplete={handleBannerUploaded}
+            />
+          </Box>
+        ) : (
+          <Box gap="200">
+            <Button
+              type="button"
+              size="300"
+              variant="Secondary"
+              fill="Soft"
+              radii="300"
+              disabled={!canEditBanner || submitting}
+              onClick={() => pickBannerFile('image/*')}
+            >
+              <Text size="B300">Upload</Text>
+            </Button>
+            {!roomBanner && banner && (
+              <Button
+                type="button"
+                size="300"
+                variant="Success"
+                fill="None"
+                radii="300"
+                disabled={!canEditBanner || submitting}
+                onClick={() => setBannerDraft(undefined)}
+              >
+                <Text size="B300">Reset</Text>
+              </Button>
+            )}
+            {roomBanner && (
+              <Button
+                type="button"
+                size="300"
+                variant="Critical"
+                fill="None"
+                radii="300"
+                disabled={!canEditBanner || submitting}
+                onClick={() => setBannerDraft(null)}
+              >
+                <Text size="B300">Remove</Text>
+              </Button>
+            )}
+          </Box>
+        )}
+      </Box>
       <Box gap="400">
         <Box grow="Yes" direction="Column" gap="100">
           <Text size="L400">Avatar</Text>
@@ -268,7 +376,7 @@ export function RoomProfileEdit({
           variant="Success"
           size="300"
           radii="300"
-          disabled={uploadingAvatar || submitting}
+          disabled={uploadingAvatar || uploadingBanner || submitting}
           before={submitting && <Spinner size="100" variant="Success" fill="Solid" />}
         >
           <Text size="B300">Save</Text>
@@ -302,6 +410,8 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
   const roomToTopic = useObservableValue(ct.roomToTopic);
   const roomToJoinRule = useObservableValue(ct.roomToJoinRule);
 
+  const bannerEvent = useRoomStateEvent(roomId, StateEventType.RoomBanner, '');
+  const banner = ObjectReader.string(bannerEvent.value?.event.content, 'url');
   const avatar = roomToAvatar.get(roomId);
   const name = roomToName.get(roomId);
   const topic = roomToTopic.get(roomId);
@@ -310,7 +420,8 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
   const canEditAvatar = permissions.stateEvent(StateEvent.RoomAvatar, myUserId);
   const canEditName = permissions.stateEvent(StateEvent.RoomName, myUserId);
   const canEditTopic = permissions.stateEvent(StateEvent.RoomTopic, myUserId);
-  const canEdit = canEditAvatar || canEditName || canEditTopic;
+  const canEditBanner = permissions.stateEvent(StateEventType.RoomBanner, myUserId);
+  const canEdit = canEditBanner || canEditAvatar || canEditName || canEditTopic;
 
   const avatarUrl = avatar
     ? mxcToHttp(ct.session.baseUrl, avatar, useAuthentication).thumbnail({
@@ -318,6 +429,10 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
         height: 96,
         method: 'crop',
       })
+    : undefined;
+
+  const viewBannerUrl = banner
+    ? mxcToHttp(ct.session.baseUrl, banner, useAuthentication).url()
     : undefined;
 
   const [edit, setEdit] = useState(false);
@@ -336,60 +451,65 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
         {edit ? (
           <RoomProfileEdit
             canEditAvatar={canEditAvatar}
+            canEditBanner={canEditBanner}
             canEditName={canEditName}
             canEditTopic={canEditTopic}
             avatar={avatar}
+            banner={banner}
             name={name ?? ''}
             topic={topic ?? ''}
             joinRule={joinRule}
             onClose={handleCloseEdit}
           />
         ) : (
-          <Box gap="400">
-            <Box grow="Yes" direction="Column" gap="300">
-              <Box direction="Column" gap="100">
-                <Text className={BreakWord} size="H5">
-                  {name ?? 'Unknown'}
-                </Text>
-                {topic && (
-                  <Text className={classNames(BreakWord, LineClamp3)} size="T200">
-                    <Linkify options={LINKIFY_OPTS}>{topic}</Linkify>
+          <>
+            {viewBannerUrl && <BannerPreview src={viewBannerUrl} alt="Room Banner" />}
+            <Box gap="400">
+              <Box grow="Yes" direction="Column" gap="300">
+                <Box direction="Column" gap="100">
+                  <Text className={BreakWord} size="H5">
+                    {name ?? 'Unknown'}
                   </Text>
+                  {topic && (
+                    <Text className={classNames(BreakWord, LineClamp3)} size="T200">
+                      <Linkify options={LINKIFY_OPTS}>{topic}</Linkify>
+                    </Text>
+                  )}
+                </Box>
+                {canEdit && (
+                  <Box gap="200">
+                    <Chip
+                      variant="Secondary"
+                      fill="Soft"
+                      radii="300"
+                      before={<Icon size="50" src={Icons.Pencil} />}
+                      onClick={() => setEdit(true)}
+                      outlined
+                    >
+                      <Text size="B300">Edit</Text>
+                    </Chip>
+                  </Box>
                 )}
               </Box>
-              {canEdit && (
-                <Box gap="200">
-                  <Chip
-                    variant="Secondary"
-                    fill="Soft"
-                    radii="300"
-                    before={<Icon size="50" src={Icons.Pencil} />}
-                    onClick={() => setEdit(true)}
-                    outlined
-                  >
-                    <Text size="B300">Edit</Text>
-                  </Chip>
-                </Box>
-              )}
+              <Box shrink="No">
+                <Avatar size="500" radii="300">
+                  <RoomAvatar
+                    roomId={roomId}
+                    src={avatarUrl}
+                    alt={name}
+                    renderFallback={() => (
+                      <RoomIcon
+                        roomType={ct.roomToType.read.get(roomId)}
+                        size="400"
+                        joinRule={joinRule}
+                        filled
+                      />
+                    )}
+                  />
+                </Avatar>
+              </Box>
             </Box>
-            <Box shrink="No">
-              <Avatar size="500" radii="300">
-                <RoomAvatar
-                  roomId={roomId}
-                  src={avatarUrl}
-                  alt={name}
-                  renderFallback={() => (
-                    <RoomIcon
-                      roomType={ct.roomToType.read.get(roomId)}
-                      size="400"
-                      joinRule={joinRule}
-                      filled
-                    />
-                  )}
-                />
-              </Avatar>
-            </Box>
-          </Box>
+          </>
         )}
       </SequenceCard>
     </Box>
