@@ -206,6 +206,7 @@ type RoomProfileProps = {
   memberCount?: number;
   joinRule?: JoinRule;
   options?: ReactNode;
+  onClick?: MouseEventHandler<HTMLElement>;
 };
 function RoomProfile({
   roomId,
@@ -217,9 +218,29 @@ function RoomProfile({
   memberCount,
   joinRule,
   options,
+  onClick,
 }: RoomProfileProps) {
   return (
-    <Box grow="Yes" gap="300">
+    <Box
+      className={onClick ? css.RoomProfileClickable : undefined}
+      grow="Yes"
+      gap="300"
+      onClick={
+        onClick &&
+        ((evt) => {
+          if (evt.currentTarget.contains(evt.target as Node)) onClick(evt);
+        })
+      }
+      data-room-id={onClick ? roomId : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      role={onClick ? 'button' : undefined}
+      onKeyDown={
+        onClick &&
+        ((evt) => {
+          if (evt.target === evt.currentTarget) onEnterOrSpace(onClick)(evt);
+        })
+      }
+    >
       <Avatar>
         <RoomAvatar
           roomId={roomId}
@@ -264,8 +285,14 @@ function RoomProfile({
                     size="T200"
                     priority="300"
                     truncate
-                    onClick={() => setView(true)}
-                    onKeyDown={onEnterOrSpace(() => setView(true))}
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      setView(true);
+                    }}
+                    onKeyDown={onEnterOrSpace<React.KeyboardEvent>((evt) => {
+                      evt.stopPropagation();
+                      setView(true);
+                    })}
                     tabIndex={0}
                   >
                     {topic}
@@ -306,7 +333,7 @@ type RoomItemCardProps = {
   summary: SpaceHierarchyRoomChunk | undefined;
   firstChild?: boolean;
   lastChild?: boolean;
-  onOpen: MouseEventHandler<HTMLButtonElement>;
+  onOpen: MouseEventHandler<HTMLElement>;
   joined?: boolean;
   options?: ReactNode;
   before?: ReactNode;
@@ -375,12 +402,16 @@ export const RoomItemCard = as<'div', RoomItemCardProps>(
                   memberCount={localSummary.memberCount}
                   suggested={content.suggested}
                   joinRule={localSummary.joinRule}
+                  onClick={onOpen}
                   options={
                     joined ? (
                       <Box shrink="No" gap="100" alignItems="Center">
                         <Chip
                           data-room-id={roomId}
-                          onClick={onOpen}
+                          onClick={(evt) => {
+                            evt.stopPropagation();
+                            onOpen(evt);
+                          }}
                           variant="Secondary"
                           fill="None"
                           size="400"
