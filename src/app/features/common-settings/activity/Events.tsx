@@ -26,6 +26,7 @@ import { ObjectReader } from 'neurone/lib/utils';
 import FocusTrap from 'focus-trap-react';
 import { rContent, rRelatesTo, rUnsigned } from '../../../../client/reader';
 import { isMembershipChanged } from '../../../utils/room';
+import { StateEventType } from '../../../../types/matrix/room';
 import { useRoomMembersAPI } from '../../../hooks/useRoomMembers';
 import { getPowerLevelTag, usePowerLevelTagsContext } from '../../../hooks/usePowerLevelTags';
 import { ActivityMessage } from './ActivityMessage';
@@ -144,15 +145,16 @@ export function RoomTopicChange({ event, getUsernameColor }: EventProps) {
   );
 }
 
-export function RoomAvatarChange({ event, getUsernameColor }: EventProps) {
+export function RoomImageChange({ event, getUsernameColor }: EventProps) {
   const [viewerMxc, setViewer] = useState<string>();
 
-  const avatarMxc = ObjectReader.string(event.content, 'url');
-  const prevAvatarMxc = ObjectReader.string(rUnsigned.prevContent(event), 'url');
+  const imageMxc = ObjectReader.string(event.content, 'url');
+  const prevImageMxc = ObjectReader.string(rUnsigned.prevContent(event.unsigned), 'url');
 
-  let text = 'removed the room avatar';
-  if (avatarMxc) {
-    text = prevAvatarMxc ? 'changed the room avatar' : 'set the room avatar';
+  const image = event.type === StateEventType.RoomBanner ? 'banner' : 'avatar';
+  let text = `removed the room ${image}`;
+  if (imageMxc) {
+    text = prevImageMxc ? `changed the room ${image}` : `set the room ${image}`;
   }
 
   return (
@@ -165,19 +167,19 @@ export function RoomAvatarChange({ event, getUsernameColor }: EventProps) {
         text={
           <>
             {text}{' '}
-            {avatarMxc && (
-              <Chip variant="Primary" fill="None" radii="Pill" onClick={() => setViewer(avatarMxc)}>
+            {imageMxc && (
+              <Chip variant="Primary" fill="None" radii="Pill" onClick={() => setViewer(imageMxc)}>
                 <Text as="span" size="L400">
                   View
                 </Text>
               </Chip>
             )}
-            {prevAvatarMxc && (
+            {prevImageMxc && (
               <Chip
                 variant="Primary"
                 fill="None"
                 radii="Pill"
-                onClick={() => setViewer(prevAvatarMxc)}
+                onClick={() => setViewer(prevImageMxc)}
               >
                 <Text as="span" size="L400">
                   Old

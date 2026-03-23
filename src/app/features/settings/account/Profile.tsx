@@ -32,7 +32,6 @@ import {
   Header,
   config,
   Spinner,
-  color,
 } from 'folds';
 import FocusTrap from 'focus-trap-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +43,7 @@ import { useUserPresence } from '../../../hooks/useUserPresence';
 import { TimezoneEditor } from './TimezoneEditor';
 import { BioEditor } from './BioEditor';
 
+import { BannerPreview } from '../../../components/BannerPreview';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
@@ -286,34 +286,7 @@ function ProfileBanner({ profile, onSaveField, disabled }: ProfileBannerProps) {
   return (
     <SettingTile title="Banner">
       <Box direction="Column" gap="300" grow="Yes">
-        <Box
-          style={{
-            height: '100px',
-            width: '100%',
-            borderRadius: config.radii.R400,
-            overflow: 'hidden',
-            backgroundColor: color.SurfaceVariant.Container,
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {previewUrl ? (
-            <img
-              src={previewUrl}
-              key={previewUrl}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              alt="Banner Preview"
-            />
-          ) : (
-            <Box justifyContent="Center" alignItems="Center">
-              <Text priority="300" size="T200">
-                No Banner Set
-              </Text>
-            </Box>
-          )}
-        </Box>
+        <BannerPreview src={previewUrl} alt="Banner Preview" />
 
         {uploadAtom ? (
           <Box gap="200" direction="Column">

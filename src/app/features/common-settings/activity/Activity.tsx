@@ -51,7 +51,7 @@ import {
   RoomCreate,
   RoomNameChange,
   RoomTopicChange,
-  RoomAvatarChange,
+  RoomImageChange,
   CanonicalAliasChange,
   JoinRulesChange,
   HistoryVisibilityChange,
@@ -84,6 +84,7 @@ import { inSameDay } from '../../../utils/time';
 import { DividerTime } from '../../../components/message';
 import { UseStateProvider } from '../../../components/UseStateProvider';
 import { stopPropagation } from '../../../utils/keyboard';
+import { StateEventType } from '../../../../types/matrix/room';
 import { useRoomMembersAPI } from '../../../hooks/useRoomMembers';
 import { JoinRoomMemberObject } from '../../../../client/storage/collections';
 import { useAsyncSearch, UseAsyncSearchOptions } from '../../../hooks/useAsyncSearch';
@@ -100,7 +101,13 @@ const useTypeFilter = () => {
       { label: 'Members', types: ['m.room.member'] },
       {
         label: 'Room details',
-        types: ['m.room.name', 'm.room.topic', 'm.room.avatar', 'm.room.canonical_alias'],
+        types: [
+          'm.room.name',
+          'm.room.topic',
+          'm.room.avatar',
+          StateEventType.RoomBanner,
+          'm.room.canonical_alias',
+        ],
       },
       { label: 'Permissions', types: ['m.room.power_levels'] },
       {
@@ -639,10 +646,11 @@ export function Activity({ initialSenders, requestClose }: ActivityProps) {
                     content = <RoomNameChange event={event} getUsernameColor={getUsernameColor} />;
                   } else if (event.type === 'm.room.topic') {
                     content = <RoomTopicChange event={event} getUsernameColor={getUsernameColor} />;
-                  } else if (event.type === 'm.room.avatar') {
-                    content = (
-                      <RoomAvatarChange event={event} getUsernameColor={getUsernameColor} />
-                    );
+                  } else if (
+                    event.type === 'm.room.avatar' ||
+                    event.type === StateEventType.RoomBanner
+                  ) {
+                    content = <RoomImageChange event={event} getUsernameColor={getUsernameColor} />;
                   } else if (event.type === 'm.room.canonical_alias') {
                     content = (
                       <CanonicalAliasChange event={event} getUsernameColor={getUsernameColor} />
