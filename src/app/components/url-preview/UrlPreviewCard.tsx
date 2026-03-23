@@ -80,7 +80,11 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
 
       const ogHeight = ObjectReader.number(prev, 'og:image:height');
       const ogWidth = ObjectReader.number(prev, 'og:image:width');
-      const isBig = urlPreviewSize !== UrlPreviewSize.Compact;
+      const effectiveSize =
+        !thumbUrl || (typeof ogHeight === 'number' && ogHeight < URL_PREVIEW_IMG_MAX_HEIGHT)
+          ? UrlPreviewSize.Compact
+          : urlPreviewSize;
+      const isBig = effectiveSize !== UrlPreviewSize.Compact;
       const direction = isBig ? 'Column' : 'Row';
       const title = ObjectReader.string(prev, 'og:title');
       const description = ObjectReader.string(prev, 'og:description');
@@ -90,7 +94,7 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
         <Box direction={direction} grow="Yes" style={{ height: '100%' }}>
           {thumbUrl && (
             <UrlPreviewImg
-              urlPreviewSize={urlPreviewSize}
+              urlPreviewSize={effectiveSize}
               width={ogWidth}
               height={ogHeight}
               src={thumbUrl}
