@@ -16,7 +16,13 @@ import { ImageOverlay } from '../ImageOverlay';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { useSetting } from '../../state/hooks/settings';
 import { UrlPreviewSize } from '../../state/settings';
-import { UrlPreview, UrlPreviewContent, UrlPreviewDescription, UrlPreviewImg } from './UrlPreview';
+import {
+  URL_PREVIEW_IMG_MAX_HEIGHT,
+  UrlPreview,
+  UrlPreviewContent,
+  UrlPreviewDescription,
+  UrlPreviewImg,
+} from './UrlPreview';
 import {
   getIntersectionObserverEntry,
   useIntersectionObserver,
@@ -71,7 +77,12 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
 
       const imgUrl = ogImage && mxcToHttp(ct.session.baseUrl, ogImage, useAuthentication).url();
 
-      const isBig = urlPreviewSize !== UrlPreviewSize.Compact;
+      const ogHeight = ObjectReader.number(prev, 'og:image:height');
+      const effectiveSize =
+        !thumbUrl || (typeof ogHeight === 'number' && ogHeight < URL_PREVIEW_IMG_MAX_HEIGHT)
+          ? UrlPreviewSize.Compact
+          : urlPreviewSize;
+      const isBig = effectiveSize !== UrlPreviewSize.Compact;
       const direction = isBig ? 'Column' : 'Row';
       const title = ObjectReader.string(prev, 'og:title');
       const description = ObjectReader.string(prev, 'og:description');
@@ -81,7 +92,7 @@ export const UrlPreviewCard = as<'div', { url: string; ts: number }>(
         <Box direction={direction} grow="Yes" style={{ height: '100%' }}>
           {thumbUrl && (
             <UrlPreviewImg
-              urlPreviewSize={urlPreviewSize}
+              urlPreviewSize={effectiveSize}
               src={thumbUrl}
               alt={title ?? ''}
               title={title}
