@@ -9,6 +9,7 @@ Please see LICENSE file in root of repository for full details.
 
 import { useCallback } from 'react';
 import { useAtomValue } from 'jotai';
+import { useGetNickname } from '../useNickname';
 import { useClient } from '../useClient';
 import { useObservableValue } from '../useObservableValue';
 import { GetRoomHeroesCallback } from './useRoomHeros';
@@ -21,6 +22,8 @@ export type GetRoomNameCallback = (roomId: string, publicName?: boolean) => stri
 export const useGetRoomName = (getRoomHeroes: GetRoomHeroesCallback): GetRoomNameCallback => {
   const ct = useClient();
   const roomToName = useObservableValue(ct.roomToName);
+  const directRoomToUser = useObservableValue(ct.directRoomToUser);
+  const getNickname = useGetNickname();
   const privateNames = useObservableValue(ct.roomToPrivateName);
   const roomToAlias = useObservableValue(ct.roomToAlias);
   const roomToHeroMembers = useAtomValue(roomToHeroMembersAtom);
@@ -31,6 +34,10 @@ export const useGetRoomName = (getRoomHeroes: GetRoomHeroesCallback): GetRoomNam
       if (!publicName && privateName !== undefined) return privateName;
       const name = roomToName.get(roomId);
       if (name) return name;
+
+      const directUser = directRoomToUser.get(roomId);
+      const nickname = !publicName && directUser && getNickname(directUser);
+      if (nickname) return nickname;
 
       const alias = roomToAlias.get(roomId);
       if (alias) return alias;
@@ -63,7 +70,15 @@ export const useGetRoomName = (getRoomHeroes: GetRoomHeroesCallback): GetRoomNam
 
       return `${heroNames.slice(0, -1).join(', ')} & ${heroNames.at(-1)}`;
     },
-    [privateNames, roomToName, roomToAlias, getRoomHeroes, roomToHeroMembers]
+    [
+      privateNames,
+      roomToName,
+      directRoomToUser,
+      getNickname,
+      roomToAlias,
+      getRoomHeroes,
+      roomToHeroMembers,
+    ]
   );
 
   return getRoomName;
