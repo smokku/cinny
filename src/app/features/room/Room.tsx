@@ -11,6 +11,7 @@ import React, { useRef } from 'react';
 import { Box, Line } from 'folds';
 import { useParams } from 'react-router-dom';
 import { useAtomValue } from 'jotai';
+import { ForumView } from '../forum/ForumView';
 import { RoomView } from './RoomView';
 import { MembersDrawer } from './MembersDrawer';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
@@ -41,7 +42,7 @@ import { CallChatView } from './CallChatView';
 import { CallView } from '../call/CallView';
 import { CanMessageProvider } from './hooks/useCanMessage';
 
-export function Room() {
+export function Room({ forumView = false }: { forumView?: boolean }) {
   const { eventId } = useParams();
   const ct = useClient();
   const roomId = useRoom();
@@ -93,12 +94,16 @@ export function Room() {
                     <Box grow="Yes" direction="Column">
                       <RoomViewHeader />
                       <Box grow="Yes">
-                        <RoomView
-                          key={roomId}
-                          threadFocusRef={threadFocusRef}
-                          timeline={timeline}
-                          eventId={eventId}
-                        />
+                        {forumView ? (
+                          <ForumView key={roomId} timeline={timeline} />
+                        ) : (
+                          <RoomView
+                            key={roomId}
+                            threadFocusRef={threadFocusRef}
+                            timeline={timeline}
+                            eventId={eventId}
+                          />
+                        )}
                       </Box>
                     </Box>
                   )}

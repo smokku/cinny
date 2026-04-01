@@ -34,6 +34,7 @@ import {
   _JOIN_PATH,
   _LOBBY_PATH,
   _NOTIFICATIONS_PATH,
+  _ROOM_FORUM_PATH,
   _ROOM_PATH,
   _SEARCH_PATH,
   _SERVER_PATH,
@@ -143,6 +144,14 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
                 </HomeRouteRoomProvider>
               }
             />
+            <Route
+              path={_ROOM_FORUM_PATH}
+              element={
+                <HomeRouteRoomProvider>
+                  <Room forumView />
+                </HomeRouteRoomProvider>
+              }
+            />
           </Route>
           <Route
             path={DIRECT_PATH}
@@ -165,6 +174,14 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
               element={
                 <DirectRouteRoomProvider>
                   <Room />
+                </DirectRouteRoomProvider>
+              }
+            />
+            <Route
+              path={_ROOM_FORUM_PATH}
+              element={
+                <DirectRouteRoomProvider>
+                  <Room forumView />
                 </DirectRouteRoomProvider>
               }
             />
@@ -205,6 +222,14 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
               element={
                 <SpaceRouteRoomProvider>
                   <Room />
+                </SpaceRouteRoomProvider>
+              }
+            />
+            <Route
+              path={_ROOM_FORUM_PATH}
+              element={
+                <SpaceRouteRoomProvider>
+                  <Room forumView />
                 </SpaceRouteRoomProvider>
               }
             />

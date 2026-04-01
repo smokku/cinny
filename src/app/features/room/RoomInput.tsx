@@ -89,9 +89,10 @@ interface RoomInputProps {
   editor: Editor;
   fileDropContainerRef: RefObject<HTMLElement>;
   threadId?: string;
+  topicPlaceholder?: string;
 }
 export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
-  ({ editor, fileDropContainerRef, threadId }, ref) => {
+  ({ editor, fileDropContainerRef, threadId, topicPlaceholder }, ref) => {
     const ct = useClient();
     const roomId = useRoom();
     const encryptedRooms = useObservableValue(ct.encryptedRooms);
@@ -110,7 +111,8 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     const composerId = getComposerId(roomId, threadId);
     const [draft, setDraft] = useAtom(composerToDraftAtom(composerId));
-    const [replyDraft, setReplyDraft] = useAtom(composerToReplyDraftAtom(composerId));
+    const [storedReplyDraft, setReplyDraft] = useAtom(composerToReplyDraftAtom(composerId));
+    const replyDraft = topicPlaceholder ? undefined : storedReplyDraft;
     const replyUserID = replyDraft?.userId;
 
     const powerLevelTags = usePowerLevelTagsContext();
@@ -216,7 +218,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
       resetEditor(editor);
       resetEditorHistory(editor);
-      setReplyDraft(undefined);
+      if (replyDraft) setReplyDraft(undefined);
       sendTypingStatus(false);
     }, [
       uploadItems.length,
@@ -322,7 +324,8 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           editor={editor}
           initialValue={draft}
           placeholder={
-            encryptedRooms.has(roomId) ? 'Send an encrypted message...' : 'Send a message...'
+            topicPlaceholder ??
+            (encryptedRooms.has(roomId) ? 'Send an encrypted message...' : 'Send a message...')
           }
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}

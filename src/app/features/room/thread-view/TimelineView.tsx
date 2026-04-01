@@ -13,21 +13,14 @@ import { Editor } from 'slate';
 import { Box, Scroll, Text, config } from 'folds';
 import { MessageEventWithoutRoomId } from 'neurone/lib/api/types';
 import { useVirtualPaginator } from '../../../hooks/useVirtualPaginator';
-import {
-  DefaultPlaceholder,
-  CompactPlaceholder,
-  Reply,
-  DividerTime,
-  RedactedContent,
-} from '../../../components/message';
-import { fallbackReply, getLatestEditEvent, getReplyId } from '../../../utils/room';
+import { DefaultPlaceholder, CompactPlaceholder, DividerTime } from '../../../components/message';
+import { fallbackReply, getReplyId } from '../../../utils/room';
 import { useSettings } from '../../../state/hooks/settings';
 import { MessageLayout } from '../../../state/settings';
-import { Reactions, Message } from '../message';
+import { TimelineMessage } from '../TimelineMessage';
 import * as css from './styles.css';
 import { usePowerLevelsContext } from '../../../hooks/usePowerLevels';
 import { MessageEvent, StateEvent } from '../../../../types/matrix/room';
-import { RenderMessageContent } from '../../../components/RenderMessageContent';
 import { useIgnoredUsers } from '../../../hooks/useIgnoredUsers';
 import { useImagePackRooms } from '../../../hooks/useImagePackRooms';
 import { useIsDirectRoom, useRoom } from '../../../hooks/useRoom';
@@ -73,7 +66,6 @@ import {
   useUserClickHandler,
   useUsernameClickHandler,
 } from '../hooks/useTimeline';
-import { rContent } from '../../../../client/reader';
 import {
   TimelineFloat,
   JumpToLatestButton,
@@ -87,8 +79,6 @@ import {
   useInlinePreviewOptions,
   useMessageParserOptions,
 } from '../../../hooks/useMessageParserOptions';
-import { MessageContent } from '../../../components/MessageContent';
-import { MessageEditor } from '../message/MessageEditor';
 import { useSendReaction } from '../hooks/useSendReaction';
 import { useWindowFocus } from '../../../hooks/useWindowFocus';
 import { useMarkAsRead } from '../../../hooks/useMarkAsRead';
@@ -197,7 +187,8 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
   );
 
   const threadMeta = useObservableValue(timeline.meta);
-  const { redacted, reactions, edits } = useTimelineRelations(timeline);
+  const relations = useTimelineRelations(timeline);
+  const { redacted, reactions } = relations;
 
   const localEventSenders = useObservableValue(timeline.outbox.senders);
   const { messageBatch, events, range, rangeAtStart, rangeAtEnd, atLiveEnd } =
@@ -310,121 +301,50 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
     [editor]
   );
 
-  const renderMatrixEvent = (event: MessageEventWithoutRoomId, item: number, collapse: boolean) => {
-    const reactionEvents = reactions.get(event.event_id)?.filter((r) => !redacted.has(r.event_id));
-    const reactionSenderTarget =
-      reactionSender?.localEvent.original.content['m.relates_to'].event_id === event.event_id;
-
-    const editEvents = edits.get(event.event_id);
-    const editedEvent = getLatestEditEvent(event, editEvents, redacted);
-    const highlighted = focusItem?.eventId === event.event_id && focusItem.highlight;
-
-    const replyEventId = fallbackReply(event.content) ? undefined : getReplyId(event.content);
-    const replyJSX = replyEventId ? (
-      <Reply
-        roomId={roomId}
-        eventId={replyEventId}
-        onClick={handleOpenEvent}
-        onUserClick={handleUserClick}
-        getMemberPowerTag={getMemberPowerTag}
-        accessibleTagColors={accessiblePowerTagColors}
-        legacyUsernameColor={legacyUsernameColor || direct}
-        getMemberName={membersAPI.getName}
-        timeline={timeline}
-        {...previewOptions}
-      />
-    ) : null;
-
-    const reactionJSX = (reactionSenderTarget ||
-      (reactionEvents && reactionEvents?.length > 0)) && (
-      <Reactions
-        style={{ marginTop: config.space.S200 }}
-        roomId={roomId}
-        reactions={reactionEvents ?? []}
-        reactionSender={reactionSenderTarget ? reactionSender : undefined}
-        eventId={event.event_id}
-        canSendReaction={canSendReaction}
-        canRedactReaction={canRedact || canDeleteOwn}
-      />
-    );
-
-    return (
-      <Message
-        key={event.event_id}
-        data-message-item={item}
-        data-message-id={event.event_id}
-        data-sender-id={event.sender}
-        event={event}
-        threadId={timeline.threadId}
-        membersAPI={membersAPI}
-        messageSpacing={messageSpacing}
-        messageLayout={messageLayout}
-        collapse={collapse}
-        highlight={highlighted}
-        selected={replyDraft?.eventId === event.event_id}
-        edit={editId === event.event_id}
-        canDelete={canRedact || (canDeleteOwn && event.sender === ct.session.userId)}
-        canSendReaction={canSendReaction}
-        pinned={pinnedEvents.includes(event.event_id)}
-        canPinEvent={canPinEvent}
-        imagePackRooms={imagePackRooms}
-        reactionEvents={reactionEvents && reactionEvents.length > 0 ? reactionEvents : undefined}
-        onUserClick={handleUserClick}
-        onUsernameClick={handleUsernameClick}
-        onReplyClick={handleReplyClick}
-        onReactionToggle={handleAddReaction}
-        onEditId={handleEdit}
-        redacted={redacted.has(event.event_id)}
-        hideReadReceipts={hideActivity}
-        showDeveloperTools={developerTools}
-        memberPowerTag={getMemberPowerTag(event.sender)}
-        accessibleTagColors={accessiblePowerTagColors}
-        legacyUsernameColor={legacyUsernameColor || direct}
-        hour24Clock={hour24Clock}
-        dateFormatString={dateFormatString}
-        bubbleOwnRight={bubbleOwnRight}
-        reply={replyJSX}
-      >
-        {redacted.has(event.event_id) ? (
-          <RedactedContent />
-        ) : (
-          <MessageContent
-            event={event}
-            editedEvent={editedEvent}
-            roomId={roomId}
-            decryptionManager={ct.decryption}
-          >
-            {(contentEvent) =>
-              editId === event.event_id ? (
-                <MessageEditor
-                  style={{ maxWidth: '100%', width: '100vw' }}
-                  roomId={roomId}
-                  eventId={event.event_id}
-                  contentEvent={contentEvent}
-                  imagePackRooms={imagePackRooms}
-                  onCancel={handleEdit}
-                />
-              ) : (
-                <RenderMessageContent
-                  displayName={membersAPI.getName(event.sender)}
-                  eventType={contentEvent.type}
-                  ts={event.origin_server_ts}
-                  edited={!!editedEvent}
-                  content={rContent.newContent(contentEvent.content) ?? contentEvent.content}
-                  mediaAutoLoad={mediaAutoLoad}
-                  urlPreview={showUrlPreview}
-                  htmlReactParserOptions={htmlReactParserOptions}
-                  linkifyOpts={linkifyOpts}
-                  outlineAttachment={messageLayout === MessageLayout.Bubble}
-                />
-              )
-            }
-          </MessageContent>
-        )}
-        {reactionJSX}
-      </Message>
-    );
-  };
+  const renderMatrixEvent = (event: MessageEventWithoutRoomId, item: number, collapse: boolean) => (
+    <TimelineMessage
+      key={event.event_id}
+      data-message-item={item}
+      event={event}
+      threadId={timeline.threadId}
+      membersAPI={membersAPI}
+      messageSpacing={messageSpacing}
+      messageLayout={messageLayout}
+      collapse={collapse}
+      highlight={focusItem?.eventId === event.event_id && focusItem.highlight}
+      selected={replyDraft?.eventId === event.event_id}
+      edit={editId === event.event_id}
+      canDelete={canRedact || (canDeleteOwn && event.sender === ct.session.userId)}
+      canSendReaction={canSendReaction}
+      pinned={pinnedEvents.includes(event.event_id)}
+      canPinEvent={canPinEvent}
+      imagePackRooms={imagePackRooms}
+      onUserClick={handleUserClick}
+      onUsernameClick={handleUsernameClick}
+      onReplyClick={handleReplyClick}
+      onReactionToggle={handleAddReaction}
+      onEditId={handleEdit}
+      hideReadReceipts={hideActivity}
+      showDeveloperTools={developerTools}
+      accessibleTagColors={accessiblePowerTagColors}
+      legacyUsernameColor={legacyUsernameColor || direct}
+      hour24Clock={hour24Clock}
+      dateFormatString={dateFormatString}
+      bubbleOwnRight={bubbleOwnRight}
+      timeline={timeline}
+      relations={relations}
+      replyEventId={fallbackReply(event.content) ? undefined : getReplyId(event.content)}
+      onReferenceClick={handleOpenEvent}
+      getMemberPowerTag={getMemberPowerTag}
+      reactionSender={reactionSender}
+      canRedactReaction={canRedact || canDeleteOwn}
+      mediaAutoLoad={mediaAutoLoad}
+      showUrlPreview={showUrlPreview}
+      htmlReactParserOptions={htmlReactParserOptions}
+      linkifyOpts={linkifyOpts}
+      previewOptions={previewOptions}
+    />
+  );
 
   const {
     getDayDivider,

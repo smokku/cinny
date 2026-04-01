@@ -10,6 +10,7 @@ Please see LICENSE file in root of repository for full details.
 export enum CreateRoomType {
   TextRoom = 'text',
   VoiceRoom = 'voice',
+  ForumRoom = 'forum',
 }
 
 export enum CreateRoomAccess {

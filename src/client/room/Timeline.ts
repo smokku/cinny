@@ -229,24 +229,29 @@ export class Timeline implements TimelineView, Disposable {
         return;
       }
 
-      const [err, result] = await this.getMessages(token, 'b', limit);
-      if (err) {
-        throw new Error(printMatrixError(err));
-      }
-
-      const { end: prevToken, chunk } = result;
-      const messageEvents: MessageEventWithoutRoomId[] = this.utils.filterSupportedEvents(
-        this.relations.pickAndFilter(chunk)
-      );
-
-      await this.utils.decryptEvents(this.decryption, messageEvents);
-
-      this.pickThreads(messageEvents);
-
-      this.batchManager.handleBackwardPagination(id, messageEvents, prevToken);
+      const { end, chunk } = await this.loadBackwardPage(token, limit);
+      this.pickThreads(chunk);
+      this.batchManager.handleBackwardPagination(id, chunk, end);
     } finally {
       this.paginatingBackward = false;
     }
+  }
+
+  // The forum has its own cursor so loading posts does not move the room timeline.
+  public async loadBackwardPage(token: string | undefined, limit: number, signal?: AbortSignal) {
+    const [err, result] = await this.getMessages(token, 'b', limit, signal);
+    if (err) {
+      throw new Error(printMatrixError(err));
+    }
+
+    signal?.throwIfAborted();
+    const messageEvents = this.utils.filterSupportedEvents(
+      this.relations.pickAndFilter(result.chunk)
+    );
+    await this.utils.decryptEvents(this.decryption, messageEvents);
+    signal?.throwIfAborted();
+
+    return { start: result.start, end: result.end, chunk: messageEvents };
   }
 
   public async paginateForward(limit: number): Promise<void> {
@@ -396,7 +401,8 @@ export class Timeline implements TimelineView, Disposable {
   private async getMessages(
     token: string | undefined,
     dir: 'b' | 'f',
-    limit: number
+    limit: number,
+    signal?: AbortSignal
   ): Promise<MatrixResponseResult<GetMessagesOK>> {
     const msgResp = await this.request(
       getMessages({
@@ -407,7 +413,8 @@ export class Timeline implements TimelineView, Disposable {
           limit,
           filter: this.msgFilter,
         },
-      })
+      }),
+      signal
     );
     return parseMatrixResp<GetMessagesOK>(msgResp);
   }

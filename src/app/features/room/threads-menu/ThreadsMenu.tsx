@@ -62,6 +62,8 @@ import { rContent } from '../../../../client/reader';
 import { SequenceCard } from '../../../components/sequence-card';
 import { RenderInlineContent } from '../../../components/RenderInlineContent';
 import { ThreadTimeline } from '../../../../client/room/ThreadTimeline';
+import { ThreadMeta } from '../../../../client/room/ThreadMeta';
+import { getThreadReplySummary } from '../../../utils/thread';
 import { getTotalCount, useRoomNotifications } from '../../../state/hooks/roomNotifications';
 import { roomToNotificationsAtom } from '../../../state/room/roomToNotifications';
 import { UnreadBadge } from '../../../components/unread-badge';
@@ -94,6 +96,61 @@ function NoThreads() {
   );
 }
 
+type ThreadSummaryProps = {
+  listed: ThreadMeta;
+  thread?: ThreadTimeline;
+  redactedIds?: ReadonlySet<string>;
+  getName: (userId: string) => string;
+  hour24Clock: boolean;
+  dateFormatString: string;
+};
+
+function ThreadSummary({
+  listed,
+  thread,
+  redactedIds,
+  getName,
+  hour24Clock,
+  dateFormatString,
+}: ThreadSummaryProps) {
+  const cached = useObservableValueOptionally(thread?.meta);
+  const batch = useObservableValueOptionally(thread?.batch);
+  const meta = ThreadMeta.latest(listed, cached, redactedIds);
+  const { latestReplyEvent } = meta;
+  const total =
+    meta.knownReplyCount ??
+    getThreadReplySummary(meta, batch?.messages.events ?? [], redactedIds).total;
+  return (
+    <>
+      <Box shrink="No" alignItems="Center" gap="200">
+        <Text size="L400">
+          {total} {total === 1 ? 'Reply' : 'Replies'}
+        </Text>
+      </Box>
+      <Box grow="Yes" alignItems="Center" gap="200">
+        <Text size="T200">•</Text>
+        <Text size="T200" truncate>
+          {/* https://forgejo.ellis.link/continuwuation/continuwuity/issues/2167 */}
+          {latestReplyEvent && latestReplyEvent.sender ? (
+            <>
+              <span>Last reply by </span>
+              <b>{getName(latestReplyEvent.sender)}</b>
+              <span> at </span>
+              <Time
+                hour24Clock={hour24Clock}
+                dateFormatString={dateFormatString}
+                ts={latestReplyEvent.origin_server_ts}
+              />
+            </>
+          ) : (
+            <span>View Thread</span>
+          )}
+        </Text>
+      </Box>
+    </>
+  );
+}
+
 type ThreadsMenuProps = {
   requestClose: () => void;
 };
@@ -107,6 +164,7 @@ export const ThreadsMenu = forwardRef<HTMLDivElement, ThreadsMenuProps>(({ reque
 
   const roomToTimeline = useObservableValue(ct.roomToTimeline);
   const timeline = roomToTimeline.get(roomId);
+  const loadedThreads = useObservableValueOptionally(timeline?.threads);
   const redactedSet = useObservableValueOptionally(timeline?.relations.redacted);
   const edits = useObservableValueOptionally(timeline?.relations.edits.eventToRelations);
 
@@ -236,9 +294,6 @@ export const ThreadsMenu = forwardRef<HTMLDivElement, ThreadsMenuProps>(({ reque
                     const editEvents = edits?.get(event.event_id);
                     const editedEvent = getLatestEditEvent(event, editEvents, redactedSet);
 
-                    const meta = ThreadTimeline.makeThreadMeta(event);
-                    const { latestReplyEvent } = meta;
-
                     const threadNotification = notifications?.threads.get(event.event_id);
                     const count = threadNotification && getTotalCount(threadNotification);
 
@@ -258,31 +313,14 @@ export const ThreadsMenu = forwardRef<HTMLDivElement, ThreadsMenuProps>(({ reque
                           gap="200"
                         >
                           <Box shrink="No" alignItems="Center" gap="200">
-                            <Box shrink="No" alignItems="Center" gap="200">
-                              <Text size="L400">
-                                {meta.replyCount} {meta.replyCount === 1 ? 'Reply' : 'Replies'}
-                              </Text>
-                            </Box>
-                            <Box grow="Yes" alignItems="Center" gap="200">
-                              <Text size="T200">•</Text>
-                              <Text size="T200" truncate>
-                                {/* https://forgejo.ellis.link/continuwuation/continuwuity/issues/2167 */}
-                                {latestReplyEvent && latestReplyEvent.sender ? (
-                                  <>
-                                    <span>Last reply by </span>
-                                    <b>{membersAPI.getName(latestReplyEvent.sender)}</b>
-                                    <span> at </span>
-                                    <Time
-                                      hour24Clock={hour24Clock}
-                                      dateFormatString={dateFormatString}
-                                      ts={latestReplyEvent.origin_server_ts}
-                                    />
-                                  </>
-                                ) : (
-                                  <span>View Thread</span>
-                                )}
-                              </Text>
-                            </Box>
+                            <ThreadSummary
+                              listed={ThreadTimeline.makeThreadMeta(event)}
+                              thread={loadedThreads?.get(event.event_id)}
+                              redactedIds={redactedSet}
+                              getName={membersAPI.getName}
+                              hour24Clock={hour24Clock}
+                              dateFormatString={dateFormatString}
+                            />
                             <Box shrink="No" gap="200" alignItems="Center">
                               {threadNotification && (
                                 <UnreadBadge

@@ -21,6 +21,9 @@ import { TimelineView } from '../../client/room';
 
 export const isCallRoom = (roomType?: string) => roomType === 'org.matrix.msc3417.call';
 
+export const isForumRoom = (roomType?: string) =>
+  roomType === RoomType.Forum || roomType === 'm.forum';
+
 export const getAllParents = (roomToParents: RoomToParents, roomId: string): Set<string> => {
   const allParents = new Set<string>();
 
@@ -74,6 +77,8 @@ export const getRoomIconSrc = (
     }
     return icons.Space;
   }
+
+  if (isForumRoom(roomType)) return icons.Message;
 
   if (roomType === RoomType.Call) {
     if (joinRule === 'public') return icons.VolumeHighGlobe;

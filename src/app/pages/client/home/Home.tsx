@@ -27,6 +27,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom } from 'jotai';
 import FocusTrap from 'focus-trap-react';
+import { isForumRoom } from '../../../utils/room';
 import { activityTsScope, factoryRoomIdByActivity, factoryRoomIdByAtoZ } from '../../../utils/sort';
 import {
   NavButton,
@@ -42,6 +43,7 @@ import {
   encodeSearchParamValueArray,
   getExplorePath,
   getHomeCreatePath,
+  getHomeForumPath,
   getHomeRoomPath,
   getHomeSearchPath,
   withSearchParam,
@@ -228,6 +230,11 @@ export function Home() {
   const getRoomName = useGetRoomName(getRoomHeroes);
   const getRoomAvatar = useGetRoomAvatar(getRoomHeroes);
 
+  const roomToType = useObservableValue(ct.roomToType);
+  const getToLink = (roomId: string) =>
+    (isForumRoom(roomToType.get(roomId)) ? getHomeForumPath : getHomeRoomPath)(
+      ct.roomToAlias.read.get(roomId) ?? roomId
+    );
   const roomToJoinRule = useObservableValue(ct.roomToJoinRule);
   const roomToNotifications = useRoomsNotifications(rooms, roomToNotificationsAtom);
   const unreadRooms = useRoomsUnread(rooms, unreadRoomsAtom);
@@ -401,14 +408,14 @@ export function Home() {
                         showAvatar={showAvatar}
                         selected={selected}
                         joinRule={roomToJoinRule.get(roomId)}
-                        linkPath={getHomeRoomPath(ct.roomToAlias.read.get(roomId) ?? roomId)}
+                        linkPath={getToLink(roomId)}
                         notificationMode={getRoomNotificationMode(notificationPreferences, roomId)}
                         notifications={notifications}
                         unread={unreadRooms.has(roomId)}
                       />
                       {timeline && threadNotifications && threadNotifications.size > 0 && (
                         <ThreadNavItems
-                          linkPath={getHomeRoomPath(ct.roomToAlias.read.get(roomId) ?? roomId)}
+                          linkPath={getToLink(roomId)}
                           roomSelected={selectedRoomId === roomId}
                           timeline={timeline}
                           threadNotifications={threadNotifications}

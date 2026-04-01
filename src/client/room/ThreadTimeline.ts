@@ -139,7 +139,7 @@ export class ThreadTimeline implements TimelineView, Disposable {
     const latestReply = rThread.latestEvent(threadRelation) as
       | MessageEventWithoutRoomId
       | undefined;
-    const replyCount = rThread.count(threadRelation) ?? 0;
+    const replyCount = rThread.count(threadRelation);
     const currentUserParticipated = rThread.currentUserParticipated(threadRelation) ?? false;
 
     return new ThreadMeta(rootEvent, latestReply, replyCount, currentUserParticipated);
