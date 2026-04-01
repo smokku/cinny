@@ -27,6 +27,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import FocusTrap from 'focus-trap-react';
 import { useNavigate } from 'react-router-dom';
+import { isForumRoom } from '../../../utils/room';
 import { activityTsScope, factoryRoomIdByActivity } from '../../../utils/sort';
 import {
   NavButton,
@@ -37,7 +38,7 @@ import {
   NavItem,
   NavItemContent,
 } from '../../../components/nav';
-import { getDirectCreatePath, getDirectRoomPath } from '../../pathUtils';
+import { getDirectCreatePath, getDirectForumPath, getDirectRoomPath } from '../../pathUtils';
 import { useSelectedRoom } from '../../../hooks/router/useSelectedRoom';
 import { VirtualTile } from '../../../components/virtualizer';
 import { RoomNavCategoryButton, RoomNavItem, ThreadNavItems } from '../../../features/room-nav';
@@ -199,6 +200,11 @@ export function Direct() {
   const getRoomName = useGetRoomName(getRoomHeroes);
   const getRoomAvatar = useGetRoomAvatar(getRoomHeroes);
 
+  const roomToType = useObservableValue(ct.roomToType);
+  const getToLink = (roomId: string) =>
+    (isForumRoom(roomToType.get(roomId)) ? getDirectForumPath : getDirectRoomPath)(
+      ct.roomToAlias.read.get(roomId) ?? roomId
+    );
   const roomToJoinRule = useObservableValue(ct.roomToJoinRule);
   const roomToNotifications = useRoomsNotifications(directs, roomToNotificationsAtom);
   const unreadRooms = useRoomsUnread(directs, unreadRoomsAtom);
@@ -313,7 +319,7 @@ export function Direct() {
                         selected={selected}
                         showAvatar
                         joinRule={roomToJoinRule.get(roomId)}
-                        linkPath={getDirectRoomPath(ct.roomToAlias.read.get(roomId) ?? roomId)}
+                        linkPath={getToLink(roomId)}
                         notificationMode={getRoomNotificationMode(notificationPreferences, roomId)}
                         notifications={notifications}
                         unread={unreadRooms.has(roomId)}
@@ -321,7 +327,7 @@ export function Direct() {
 
                       {timeline && threadNotifications && threadNotifications.size > 0 && (
                         <ThreadNavItems
-                          linkPath={getDirectRoomPath(ct.roomToAlias.read.get(roomId) ?? roomId)}
+                          linkPath={getToLink(roomId)}
                           roomSelected={selectedRoomId === roomId}
                           timeline={timeline}
                           threadNotifications={threadNotifications}

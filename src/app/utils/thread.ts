@@ -1,9 +1,11 @@
 import { MessageEventWithoutRoomId } from 'neurone/lib/api/types';
 import { redacted } from '../../client/room/relations';
 import { MessageEvent } from '../../types/matrix/room';
+import { RelationType } from '../../types/matrix/common';
+import { ThreadMeta } from '../../client/room/ThreadMeta';
 import { DecryptionManager } from '../../client/decryption';
 import { ReadMarker } from '../../client/ReadMarker';
-import { rContent, rMentions } from '../../client/reader';
+import { rContent, rMentions, rRelatesTo } from '../../client/reader';
 import { ReadReceiptObject } from '../../client/storage/collections';
 import { ThreadTimeline } from '../../client/room/ThreadTimeline';
 import { Timeline } from '../../client/room/Timeline';
@@ -117,3 +119,59 @@ export function countThreadUnread(
     highlightCount: highlightEvents.length,
   };
 }
+
+export const isReactionOrEdit = (event: MessageEventWithoutRoomId) => {
+  const relation = rRelatesTo.relType(rContent.relatesTo(event.content));
+  return (
+    event.type === MessageEvent.Reaction ||
+    relation === RelationType.Annotation ||
+    relation === RelationType.Replace
+  );
+};
+
+export const getThreadReplySummary = (
+  meta: ThreadMeta,
+  events: readonly MessageEventWithoutRoomId[],
+  redactedIds?: ReadonlySet<string>
+) => {
+  const { rootEvent, latestReplyEvent: latestReply } = meta;
+  // Prefer the loaded copy of the bundled reply, which may have since been redacted.
+  const replies = new Map<string, MessageEventWithoutRoomId>();
+  if (latestReply) replies.set(latestReply.event_id, latestReply);
+  events.forEach((event) => replies.set(event.event_id, event));
+
+  const visibleReplies: MessageEventWithoutRoomId[] = [];
+  let redactedCount = 0;
+  let latestTs = rootEvent.origin_server_ts;
+  replies.forEach((event) => {
+    const threadId = getThreadId(event);
+    if (
+      event.event_id === rootEvent.event_id ||
+      (threadId && threadId !== rootEvent.event_id) ||
+      'state_key' in event ||
+      event.type === MessageEvent.RoomRedaction ||
+      isReactionOrEdit(event)
+    )
+      return;
+
+    if (redactedIds?.has(event.event_id) || redacted(event)) {
+      if (
+        event.type !== MessageEvent.RoomMessage &&
+        event.type !== MessageEvent.Sticker &&
+        event.type !== MessageEvent.RoomMessageEncrypted
+      )
+        return;
+      redactedCount += 1;
+    } else {
+      visibleReplies.push(event);
+    }
+    latestTs = Math.max(latestTs, event.origin_server_ts);
+  });
+
+  return {
+    ...meta.getReplyCounts(visibleReplies.length, redactedCount),
+    redactedCount,
+    visibleReplies,
+    latestTs,
+  };
+};

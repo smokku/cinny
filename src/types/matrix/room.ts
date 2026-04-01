@@ -106,6 +106,7 @@ export enum CallEventType {
 export enum RoomType {
   Space = 'm.space',
   Call = 'org.matrix.msc3417.call',
+  Forum = 'pl.chrome.forum',
 }
 
 export enum ThreadId {

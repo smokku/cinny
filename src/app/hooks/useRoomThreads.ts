@@ -9,11 +9,11 @@ export const useRoomThreads = (roomId: string, onlyMy?: boolean, limit = 80) => 
   const ct = useClient();
 
   const query = useInfiniteQuery({
-    queryKey: ['threads', roomId, onlyMy, limit],
+    queryKey: ['threads', ct.session.baseUrl, ct.session.userId, roomId, onlyMy, limit],
 
     initialPageParam: undefined as string | undefined,
 
-    queryFn: async ({ pageParam }) => {
+    queryFn: async ({ pageParam, signal }) => {
       const resp = await ct.requestAuthJSON(
         getThreads({
           pathParams: { roomId },
@@ -22,7 +22,8 @@ export const useRoomThreads = (roomId: string, onlyMy?: boolean, limit = 80) => 
             include: onlyMy ? 'participated' : 'all',
             limit,
           },
-        })
+        }),
+        signal
       );
 
       const [err, result] = await parseMatrixResp<GetThreadsOK>(resp);

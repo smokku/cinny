@@ -11,12 +11,15 @@ import { useCallback } from 'react';
 import { NavigateOptions, useNavigate } from 'react-router-dom';
 import { useAtomValue } from 'jotai';
 import {
+  getDirectForumPath,
+  getHomeForumPath,
+  getSpaceForumPath,
   getDirectRoomPath,
   getHomeRoomPath,
   getSpacePath,
   getSpaceRoomPath,
 } from '../pages/pathUtils';
-import { getOrphanParents, guessPerfectParent } from '../utils/room';
+import { getOrphanParents, guessPerfectParent, isForumRoom } from '../utils/room';
 import { roomToParentsAtom } from '../state/room/roomToParents';
 import { mDirectAtom } from '../state/mDirectList';
 import { useSelectedSpace } from './router/useSelectedSpace';
@@ -44,6 +47,7 @@ export const useRoomNavigate = () => {
   const navigateRoom = useCallback(
     async (roomId: string, eventId?: string, opts?: NavigateOptions) => {
       const roomIdOrAlias = ct.roomToAlias.read.get(roomId) ?? roomId;
+      const forum = isForumRoom(ct.roomToType.read.get(roomId));
       const openSpaceTimeline =
         developerTools && ct.spaceRooms.read.has(roomId) && spaceSelectedId === roomId;
 
@@ -71,18 +75,30 @@ export const useRoomNavigate = () => {
         const pSpaceIdOrAlias = ct.roomToAlias.read.get(parentSpace) ?? parentSpace;
 
         navigate(
-          getSpaceRoomPath(pSpaceIdOrAlias, openSpaceTimeline ? roomId : roomIdOrAlias, eventId),
+          forum
+            ? getSpaceForumPath(pSpaceIdOrAlias, roomIdOrAlias)
+            : getSpaceRoomPath(
+                pSpaceIdOrAlias,
+                openSpaceTimeline ? roomId : roomIdOrAlias,
+                eventId
+              ),
           opts
         );
         return;
       }
 
       if (mDirects.has(roomId)) {
-        navigate(getDirectRoomPath(roomIdOrAlias, eventId), opts);
+        navigate(
+          forum ? getDirectForumPath(roomIdOrAlias) : getDirectRoomPath(roomIdOrAlias, eventId),
+          opts
+        );
         return;
       }
 
-      navigate(getHomeRoomPath(roomIdOrAlias, eventId), opts);
+      navigate(
+        forum ? getHomeForumPath(roomIdOrAlias) : getHomeRoomPath(roomIdOrAlias, eventId),
+        opts
+      );
     },
     [ct, navigate, spaceSelectedId, roomToParents, mDirects, developerTools]
   );

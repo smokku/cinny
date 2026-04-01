@@ -38,6 +38,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import FocusTrap from 'focus-trap-react';
 import { postJoin, PostJoinOK } from 'neurone/lib/api/matrix/client/v3/join';
 import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
+import { StateEventType } from '../../../../types/matrix/room';
+import { isForumRoom } from '../../../utils/room';
 import { mDirectAtom } from '../../../state/mDirectList';
 import {
   NavCategory,
@@ -46,7 +48,12 @@ import {
   NavItemContent,
   NavLink,
 } from '../../../components/nav';
-import { getSpaceLobbyPath, getSpaceRoomPath, getSpaceSearchPath } from '../../pathUtils';
+import {
+  getSpaceLobbyPath,
+  getSpaceForumPath,
+  getSpaceRoomPath,
+  getSpaceSearchPath,
+} from '../../pathUtils';
 import { getMxIdServer } from '../../../utils/matrix';
 import { useSelectedRoom } from '../../../hooks/router/useSelectedRoom';
 import {
@@ -69,7 +76,6 @@ import { UseStateProvider } from '../../../components/UseStateProvider';
 import { LeaveSpacePrompt } from '../../../components/leave-space-prompt';
 import { copyToClipboard } from '../../../utils/dom';
 import { useClosedNavCategoriesAtom } from '../../../state/hooks/closedNavCategories';
-import { StateEventType } from '../../../../types/matrix/room';
 import { stopPropagation } from '../../../utils/keyboard';
 import { getMatrixToRoom } from '../../../plugins/matrix-to';
 import { getViaServers } from '../../../plugins/via-servers';
@@ -444,6 +450,7 @@ export function Space() {
   const getRoomName = useGetRoomName(getRoomHeroes);
   const getRoomAvatar = useGetRoomAvatar(getRoomHeroes);
 
+  const roomToType = useObservableValue(ct.roomToType);
   const roomToJoinRule = useObservableValue(ct.roomToJoinRule);
   const roomToNotifications = useRoomsNotifications(rooms, roomToNotificationsAtom);
   const unreadRooms = useRoomsUnread(rooms, unreadRoomsAtom);
@@ -472,7 +479,10 @@ export function Space() {
   );
 
   const getToLink = (roomId: string) =>
-    getSpaceRoomPath(spaceIdOrAlias, roomToAlias.get(roomId) ?? roomId);
+    (isForumRoom(roomToType.get(roomId)) ? getSpaceForumPath : getSpaceRoomPath)(
+      spaceIdOrAlias,
+      roomToAlias.get(roomId) ?? roomId
+    );
 
   return (
     <PageNav>

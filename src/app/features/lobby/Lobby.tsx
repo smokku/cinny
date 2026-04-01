@@ -8,19 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { MouseEventHandler, useCallback, useMemo, useRef, useState } from 'react';
-import {
-  Box,
-  Chip,
-  Icon,
-  IconButton,
-  Icons,
-  Line,
-  Scroll,
-  Spinner,
-  Text,
-  color,
-  config,
-} from 'folds';
+import { Box, Chip, Icon, IconButton, Icons, Line, Scroll, Spinner, Text, config } from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useNavigate } from 'react-router-dom';
@@ -30,9 +18,8 @@ import { putStateEvent } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { ObjectReader } from 'neurone/lib/utils';
 import { putAccountData } from 'neurone/lib/api/matrix/client/v3/user';
-import { useRoomBannerUrl } from '../../hooks/useRoomBanner';
 import { useSpace } from '../../hooks/useSpace';
-import { Page, PageContent, PageContentCenter, PageHeroSection } from '../../components/page';
+import { Page, PageContent, PageContentCenter } from '../../components/page';
 import {
   HierarchyItem,
   HierarchyItemSpace,
@@ -44,7 +31,7 @@ import { MembersDrawer } from '../room/MembersDrawer';
 import { useSetting } from '../../state/hooks/settings';
 import { ScreenSize, useScreenSizeContext } from '../../hooks/useScreenSize';
 import { LobbyHeader } from './LobbyHeader';
-import { LobbyHero } from './LobbyHero';
+import { LobbyHeroSection } from './LobbyHero';
 import { ScrollTopContainer } from '../../components/scroll-top-container';
 import { useElementSizeObserver } from '../../hooks/useElementSizeObserver';
 import {
@@ -58,8 +45,9 @@ import { makeLobbyCategoryId } from '../../state/closedLobbyCategories';
 import { useCategoryHandler } from '../../hooks/useCategoryHandler';
 import { allRoomsAtom } from '../../state/room-list/roomList';
 import { rateLimitedActions } from '../../utils/matrix';
-import { getSpaceRoomPath } from '../../pages/pathUtils';
+import { getSpaceForumPath, getSpaceRoomPath } from '../../pages/pathUtils';
 import { AllowCondition, StateEvent } from '../../../types/matrix/room';
+import { isForumRoom } from '../../utils/room';
 import { CanDropCallback, useDnDMonitor } from './DnD';
 import { ASCIILexicalTable, orderKeys } from '../../utils/ASCIILexicalTable';
 import { useClosedLobbyCategoriesAtom } from '../../state/hooks/closedLobbyCategories';
@@ -190,8 +178,6 @@ export function Lobby() {
   const membersAPI = useCreateRoomMembersAPI(spaceId);
   const membersPending = usePendingMembers(spaceId);
   usePendingMemberLoader(spaceId, membersPending);
-
-  const bannerUrl = useRoomBannerUrl(spaceId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLDivElement>(null);
@@ -483,7 +469,8 @@ export function Lobby() {
     const spaceAlias = ct.roomToAlias.read.get(spaceId);
     const roomAlias = ct.roomToAlias.read.get(rId);
 
-    navigate(getSpaceRoomPath(spaceAlias ?? spaceId, roomAlias ?? rId));
+    const getPath = isForumRoom(ct.roomToType.read.get(rId)) ? getSpaceForumPath : getSpaceRoomPath;
+    navigate(getPath(spaceAlias ?? spaceId, roomAlias ?? rId));
   };
 
   const togglePinToSidebar = useCallback(
@@ -539,27 +526,7 @@ export function Lobby() {
                           height: virtualizer.getTotalSize(),
                         }}
                       >
-                        <PageHeroSection
-                          ref={heroSectionRef}
-                          style={{
-                            padding: bannerUrl ? 40 : 0,
-                            borderTopLeftRadius: config.radii.R400,
-                            borderTopRightRadius: config.radii.R400,
-                            overflow: 'hidden',
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center',
-                            backgroundRepeat: 'no-repeat',
-                            backgroundImage: bannerUrl
-                              ? `linear-gradient(to bottom, transparent, ${color.Surface.Container} 77%), url(${bannerUrl})`
-                              : undefined,
-                            maxWidth: bannerUrl ? 'unset' : undefined,
-                            textShadow: bannerUrl
-                              ? `1px 1px 0px ${color.Surface.Container}, -1px -1px 0px ${color.Surface.Container}, 1px -1px 0px ${color.Surface.Container}, -1px 1px 0px ${color.Surface.Container}`
-                              : undefined,
-                          }}
-                        >
-                          <LobbyHero />
-                        </PageHeroSection>
+                        <LobbyHeroSection ref={heroSectionRef} roomId={spaceId} />
                         {vItems.map((vItem) => {
                           const item = hierarchy[vItem.index];
                           if (!item) return null;
