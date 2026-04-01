@@ -7,7 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, Icons } from 'folds';
 import { useAtomValue } from 'jotai';
@@ -38,6 +38,17 @@ export function InboxTab() {
   const inboxSelected = useInboxSelected();
   const allInvites = useObservableValue(ct.rooms.invite);
   const inviteCount = allInvites.length;
+  const joinedRooms = useObservableValue(ct.rooms.join);
+  const notifications = useObservableValue(ct.notifications);
+  const roomHighlights = useMemo(() => {
+    const joined = new Set(joinedRooms);
+    let highlights = 0;
+    notifications.forEach(({ id, unread }) => {
+      if (joined.has(id)) highlights += unread.highlight_count ?? 0;
+    });
+    return highlights;
+  }, [joinedRooms, notifications]);
+  const highlightCount = inviteCount + roomHighlights;
 
   const handleInboxClick = () => {
     if (screenSize === ScreenSize.Mobile) {
@@ -63,9 +74,9 @@ export function InboxTab() {
           </SidebarAvatar>
         )}
       </SidebarItemTooltip>
-      {inviteCount > 0 && (
+      {highlightCount > 0 && (
         <SidebarItemBadge hasCount>
-          <UnreadBadge highlight count={inviteCount} />
+          <UnreadBadge highlight count={highlightCount} />
         </SidebarItemBadge>
       )}
     </SidebarItem>
