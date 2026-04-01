@@ -949,6 +949,7 @@ type MessageLayoutProps = {
   avatar?: ReactNode;
   username?: ReactNode;
   time?: ReactNode;
+  pinned?: boolean;
   collapse: boolean;
   messageLayout: MessageLayout;
   own?: boolean;
@@ -958,6 +959,7 @@ type MessageLayoutProps = {
 };
 export function RenderMessageLayout({
   context,
+  pinned,
   collapse,
   messageLayout,
   own,
@@ -970,7 +972,7 @@ export function RenderMessageLayout({
 }: MessageLayoutProps) {
   const ownBubble = !!own && messageLayout === MessageLayout.Bubble && bubbleOwnRight === true;
 
-  const headerJSX = !collapse && (
+  const headerJSX = (!collapse || pinned) && (
     <Box
       gap="300"
       direction={messageLayout === MessageLayout.Compact ? 'RowReverse' : 'Row'}
@@ -980,7 +982,12 @@ export function RenderMessageLayout({
     >
       {!ownBubble && username}
       <Box shrink="No" gap="100">
-        {time}
+        {pinned && (
+          <Text as="span" size="T200" priority="300" role="img" aria-label="Pinned message">
+            <Icon size="50" src={Icons.Pin} style={{ opacity: 0.6, verticalAlign: 'middle' }} />
+          </Text>
+        )}
+        {!collapse && time}
       </Box>
     </Box>
   );
@@ -1101,6 +1108,7 @@ export type MessageProps = {
   edit?: boolean;
   canDelete?: boolean;
   canSendReaction?: boolean;
+  pinned: boolean;
   canPinEvent?: boolean;
   canThread?: boolean;
   imagePackRooms?: string[];
@@ -1137,6 +1145,7 @@ export const Message = as<'div', MessageProps>(
       edit,
       canDelete,
       canSendReaction,
+      pinned,
       canPinEvent,
       canThread,
       imagePackRooms,
@@ -1461,6 +1470,7 @@ export const Message = as<'div', MessageProps>(
         )}
 
         <RenderMessageLayout
+          pinned={pinned}
           context={reply}
           avatar={
             !collapse &&

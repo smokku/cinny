@@ -39,6 +39,7 @@ import { useIgnoredUsers } from '../../hooks/useIgnoredUsers';
 import { useImagePackRooms } from '../../hooks/useImagePackRooms';
 import { useIsDirectRoom, useRoom } from '../../hooks/useRoom';
 import { useRoomCreators } from '../../hooks/useRoomCreators';
+import { useRoomPinnedEvents } from '../../hooks/useRoomPinnedEvents';
 import { useRoomPermissions } from '../../hooks/useRoomPermissions';
 import { useAccessiblePowerTagColors, useGetMemberPowerTag } from '../../hooks/useMemberPowerTag';
 import { useTheme } from '../../hooks/useTheme';
@@ -114,6 +115,7 @@ const PAGINATION_LIMIT = 80;
 export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTimelineProps) {
   const ct = useClient();
   const roomId = useRoom();
+  const pinnedEvents = useRoomPinnedEvents(roomId);
   const encryptedRooms = useObservableValue(ct.encryptedRooms);
 
   const {
@@ -416,6 +418,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
         edit={editId === event.event_id}
         canDelete={canRedact || (canDeleteOwn && event.sender === ct.session.userId)}
         canSendReaction={canSendReaction}
+        pinned={pinnedEvents.includes(event.event_id)}
         canPinEvent={canPinEvent}
         canThread
         imagePackRooms={imagePackRooms}
