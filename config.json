@@ -2,6 +2,9 @@
   "defaultHomeserver": 0,
   "homeserverList": ["matrix.org", "mozilla.org", "unredacted.org"],
   "allowCustomHomeservers": true,
+  "registrationTokenSources": {
+    "example.com": "https://example.com/tokens/get"
+  },
   "featuredCommunities": {
     "openAsDefault": false,
     "spaces": [
