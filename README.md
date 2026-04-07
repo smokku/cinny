@@ -47,6 +47,8 @@ webserver. Alternatively, you can just pull the docker image from
 
 * The default homeservers and explore pages are defined in [`config.json`](config.json).
 
+* To link to a registration-token provider, set the homeserver name and its token URL in the `registrationTokenSources` map in `config.json`. The link appears beside the registration token field for that server.
+
 * You need to set up redirects to serve the assests. Example configurations;
 [netlify](netlify.toml), [nginx](contrib/nginx/cinny.domain.tld.conf),
 [caddy](contrib/caddy/caddyfile).
