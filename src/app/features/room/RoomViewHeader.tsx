@@ -34,6 +34,8 @@ import {
 } from 'folds';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/page';
+import { AvatarPresence, PresenceBadge } from '../../components/presence';
+import { useUserPresence, UserPresence } from '../../hooks/useUserPresence';
 import { RoomAvatar, RoomIcon } from '../../components/room-avatar';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { RoomTopicViewer } from '../../components/room-topic-viewer';
@@ -434,7 +436,12 @@ function CallButton() {
   );
 }
 
-export function RoomViewHeader({ callView }: { callView?: boolean }) {
+type RoomViewHeaderProps = { callView?: boolean };
+
+function RoomViewHeaderContent({
+  callView,
+  presence,
+}: RoomViewHeaderProps & { presence?: UserPresence }) {
   const ct = useClient();
   const useAuthentication = useMediaAuthentication();
   const screenSize = useScreenSizeContext();
@@ -466,6 +473,7 @@ export function RoomViewHeader({ callView }: { callView?: boolean }) {
   const avatarMxc = getRoomAvatar(roomId);
   const name = getRoomName(roomId) ?? 'Unknown';
   const topic = useRoomTopic(roomId);
+  const description = topic || presence?.status;
   const avatarUrl = avatarMxc
     ? mxcToHttp(ct.session.baseUrl, avatarMxc, useAuthentication).thumbnail({
         width: 96,
@@ -516,30 +524,39 @@ export function RoomViewHeader({ callView }: { callView?: boolean }) {
         )}
         <Box grow="Yes" alignItems="Center" gap="300">
           {screenSize !== ScreenSize.Mobile && (
-            <Avatar size="300">
-              <RoomAvatar
-                roomId={roomId}
-                src={avatarUrl}
-                alt={name}
-                renderFallback={() => (
-                  <RoomIcon
-                    size="200"
-                    joinRule={roomToJoinRule.get(roomId)}
-                    roomType={ct.roomToType.read.get(roomId)}
-                    filled
-                  />
-                )}
-              />
-            </Avatar>
+            <AvatarPresence
+              badge={
+                presence &&
+                presence.presence !== 'offline' && (
+                  <PresenceBadge presence={presence.presence} size="300" noTooltip />
+                )
+              }
+            >
+              <Avatar size="300">
+                <RoomAvatar
+                  roomId={roomId}
+                  src={avatarUrl}
+                  alt={name}
+                  renderFallback={() => (
+                    <RoomIcon
+                      size="200"
+                      joinRule={roomToJoinRule.get(roomId)}
+                      roomType={ct.roomToType.read.get(roomId)}
+                      filled
+                    />
+                  )}
+                />
+              </Avatar>
+            </AvatarPresence>
           )}
           <Box direction="Column">
             <Box grow="Yes" alignItems="Center" gap="200">
-              <Text size={topic ? 'H5' : 'H3'} truncate>
+              <Text size={description ? 'H5' : 'H3'} truncate>
                 {name}
               </Text>
               <RoomAccessIndicator roomId={roomId} />
             </Box>
-            {topic && (
+            {topic ? (
               <UseStateProvider initial={false}>
                 {(viewTopic, setViewTopic) => (
                   <>
@@ -575,6 +592,12 @@ export function RoomViewHeader({ callView }: { callView?: boolean }) {
                   </>
                 )}
               </UseStateProvider>
+            ) : (
+              description && (
+                <Text size="T200" priority="300" truncate>
+                  {description}
+                </Text>
+              )
             )}
           </Box>
         </Box>
@@ -764,5 +787,21 @@ export function RoomViewHeader({ callView }: { callView?: boolean }) {
         </Box>
       </Box>
     </PageHeader>
+  );
+}
+
+function DirectRoomViewHeader({ dmUserId, ...props }: RoomViewHeaderProps & { dmUserId: string }) {
+  const presence = useUserPresence(dmUserId);
+  return <RoomViewHeaderContent {...props} presence={presence} />;
+}
+
+export function RoomViewHeader(props: RoomViewHeaderProps) {
+  const ct = useClient();
+  const roomId = useRoom();
+  const dmUserId = useObservableValue(ct.directRoomToUser).get(roomId);
+  return dmUserId ? (
+    <DirectRoomViewHeader {...props} dmUserId={dmUserId} />
+  ) : (
+    <RoomViewHeaderContent {...props} />
   );
 }
