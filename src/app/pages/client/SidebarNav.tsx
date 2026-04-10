@@ -28,12 +28,17 @@ import {
   SearchTab,
 } from './sidebar';
 import { CreateTab } from './sidebar/CreateTab';
+import { useDirectRooms } from './direct/useDirectRooms';
+import { useSidebarDirectRoomIds } from './sidebar/useSidebarDirectRoomIds';
+import { DirectDMsList } from './sidebar/DirectDMsList';
 import { darkTheme } from '../../../colors.css';
 import { onDarkFontWeight } from '../../../config.css';
 import { useSetting } from '../../state/hooks/settings';
 
 export function SidebarNav() {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const directRooms = useDirectRooms();
+  const sidebarRoomIds = useSidebarDirectRoomIds(directRooms);
   const [darkSidebar] = useSetting('darkSidebar');
 
   return (
@@ -43,7 +48,8 @@ export function SidebarNav() {
           <Scroll ref={scrollRef} variant="Background" size="0">
             <SidebarStack>
               <HomeTab />
-              <DirectTab />
+              <DirectTab directRooms={directRooms} sidebarRoomIds={sidebarRoomIds} />
+              <DirectDMsList roomIds={sidebarRoomIds} />
             </SidebarStack>
             <SpaceTabs scrollRef={scrollRef} />
             <SidebarStackSeparator />

@@ -7,7 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { MouseEventHandler, forwardRef, useState } from 'react';
+import React, { MouseEventHandler, forwardRef, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Icon, Icons, Menu, MenuItem, PopOut, RectCords, Text, config, toRem } from 'folds';
 import FocusTrap from 'focus-trap-react';
@@ -23,30 +23,25 @@ import { useDirectSelected } from '../../../hooks/router/useDirectSelected';
 import { UnreadBadge } from '../../../components/unread-badge';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { useNavToActivePathAtom } from '../../../state/hooks/navToActivePath';
-import { useDirectRooms } from '../direct/useDirectRooms';
 import { stopPropagation } from '../../../utils/keyboard';
 import {
-  TotalNotifications,
   useRoomsNotifications,
   useRoomsTotalNotifications,
 } from '../../../state/hooks/roomNotifications';
-import {
-  RoomToNotifications,
-  roomToNotificationsAtom,
-} from '../../../state/room/roomToNotifications';
+import { roomToNotificationsAtom } from '../../../state/room/roomToNotifications';
 import { useRoomsUnread } from '../../../state/hooks/unread';
 import { unreadRoomsAtom } from '../../../state/room/roomToUnread';
 import { useMarkMultipleRoomsAsRead } from '../../../hooks/useMarkAsRead';
 
 type DirectMenuProps = {
   directRooms: string[];
-  roomToNotifications: RoomToNotifications;
-  notifications: TotalNotifications;
-  unreadRooms: Set<string>;
   requestClose: () => void;
 };
 const DirectMenu = forwardRef<HTMLDivElement, DirectMenuProps>(
-  ({ directRooms, roomToNotifications, notifications, unreadRooms, requestClose }, ref) => {
+  ({ directRooms, requestClose }, ref) => {
+    const roomToNotifications = useRoomsNotifications(directRooms, roomToNotificationsAtom);
+    const notifications = useRoomsTotalNotifications(roomToNotifications);
+    const unreadRooms = useRoomsUnread(directRooms, unreadRoomsAtom);
     const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
 
     const markAsRead = useMarkMultipleRoomsAsRead(directRooms, roomToNotifications, unreadRooms);
@@ -76,16 +71,26 @@ const DirectMenu = forwardRef<HTMLDivElement, DirectMenuProps>(
   }
 );
 
-export function DirectTab() {
+export function DirectTab({
+  directRooms,
+  sidebarRoomIds,
+}: {
+  directRooms: string[];
+  sidebarRoomIds: string[];
+}) {
   const navigate = useNavigate();
   const screenSize = useScreenSizeContext();
   const navToActivePath = useAtomValue(useNavToActivePathAtom());
 
-  const directRooms = useDirectRooms();
-  const roomsNotifications = useRoomsNotifications(directRooms, roomToNotificationsAtom);
-  const notifications = useRoomsTotalNotifications(roomsNotifications);
-  const unreadRooms = useRoomsUnread(directRooms, unreadRoomsAtom);
-  const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+  const overflowDirects = useMemo(
+    () => directRooms.filter((id) => !sidebarRoomIds.includes(id)),
+    [directRooms, sidebarRoomIds]
+  );
+  const badge = useRoomsTotalNotifications(
+    useRoomsNotifications(overflowDirects, roomToNotificationsAtom)
+  );
+  const overflowUnread = useRoomsUnread(overflowDirects, unreadRoomsAtom);
+  const unreadOrNotification = badge.count > 0 || overflowUnread.size > 0;
 
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 
@@ -125,8 +130,8 @@ export function DirectTab() {
         )}
       </SidebarItemTooltip>
       {unreadOrNotification && (
-        <SidebarItemBadge hasCount={notifications.count > 0}>
-          <UnreadBadge highlight={notifications.highlight} count={notifications.count} />
+        <SidebarItemBadge hasCount={badge.count > 0}>
+          <UnreadBadge highlight={badge.highlight} count={badge.count} />
         </SidebarItemBadge>
       )}
       {menuAnchor && (
@@ -146,13 +151,7 @@ export function DirectTab() {
                 escapeDeactivates: stopPropagation,
               }}
             >
-              <DirectMenu
-                directRooms={directRooms}
-                roomToNotifications={roomsNotifications}
-                notifications={notifications}
-                unreadRooms={unreadRooms}
-                requestClose={() => setMenuAnchor(undefined)}
-              />
+              <DirectMenu directRooms={directRooms} requestClose={() => setMenuAnchor(undefined)} />
             </FocusTrap>
           }
         />
