@@ -16,7 +16,6 @@ import { JoinRoomMemberObject } from '../../../client/storage/collections';
 import { GetRoomMemberNameCallback, GetRoomMemberAvatarCallback } from '../../hooks/useRoomMembers';
 import { useUserPresence } from '../../hooks/useUserPresence';
 import { mxcToHttp } from '../../../client/mxcToHttp';
-import { getMxIdLocalPart } from '../../utils/matrix';
 import { PresenceBadge, AvatarPresence } from '../presence';
 
 type MemberTileProps = {
@@ -42,7 +41,6 @@ export const MemberTile = as<'button', MemberTileProps>(
     ref
   ) => {
     const presence = useUserPresence(member.userId);
-    const username = getMxIdLocalPart(member.userId);
 
     const name = getName(member.userId);
     const avatarMxcUrl = getAvatar(member.userId);
@@ -74,11 +72,11 @@ export const MemberTile = as<'button', MemberTileProps>(
           <Text as="span" size="T300" truncate>
             <b>{name}</b>
           </Text>
-          <Box alignItems="Center" justifyContent="SpaceBetween" gap="100">
+          {presence?.status && (
             <Text as="span" size="T200" priority="300" truncate>
-              @{username}
+              {presence.status}
             </Text>
-          </Box>
+          )}
         </Box>
         {after}
       </AsMemberTile>
