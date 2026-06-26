@@ -417,6 +417,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
         data-message-id={event.event_id}
         data-sender-id={event.sender}
         event={event}
+        editedEvent={editedEvent}
         membersAPI={membersAPI}
         messageSpacing={messageSpacing}
         messageLayout={messageLayout}
