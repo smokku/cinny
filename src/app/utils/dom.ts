@@ -201,14 +201,13 @@ export const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
   } else {
     const host = document.body;
-    const copyInput = document.createElement('input');
+    const copyInput = document.createElement('textarea');
     copyInput.style.position = 'fixed';
     copyInput.style.opacity = '0';
     copyInput.value = text;
     host.append(copyInput);
 
     copyInput.select();
-    copyInput.setSelectionRange(0, 99999);
     document.execCommand('Copy');
     copyInput.remove();
   }

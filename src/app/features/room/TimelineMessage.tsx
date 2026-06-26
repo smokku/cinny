@@ -21,7 +21,7 @@ import { MessageEditor } from './message/MessageEditor';
 
 export type TimelineMessageProps = Omit<
   MessageProps,
-  'reply' | 'reactionEvents' | 'redacted' | 'memberPowerTag'
+  'reply' | 'reactionEvents' | 'redacted' | 'memberPowerTag' | 'editedEvent'
 > &
   Pick<ReturnType<typeof useMessageParserOptions>, 'htmlReactParserOptions' | 'linkifyOpts'> & {
     previewOptions: ReturnType<typeof useInlinePreviewOptions>;
@@ -93,6 +93,7 @@ export function TimelineMessage({
   return (
     <Message
       {...props}
+      editedEvent={editedEvent}
       data-message-id={event.event_id}
       data-sender-id={event.sender}
       reactionEvents={reactionEvents?.length ? reactionEvents : undefined}

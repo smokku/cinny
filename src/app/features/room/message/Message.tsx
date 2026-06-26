@@ -45,6 +45,7 @@ import React, {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useState,
 } from 'react';
 import FocusTrap from 'focus-trap-react';
@@ -80,6 +81,9 @@ import { EmojiBoard } from '../../../components/emoji-board';
 import { ReactionViewer } from '../reaction-viewer';
 import { UserAvatar } from '../../../components/user-avatar';
 import { copyToClipboard } from '../../../utils/dom';
+import { rContent, rUnsigned } from '../../../../client/reader';
+import { EventDecryptionSuccess } from '../../../../client/decryption';
+import { useObservableValueOptionally } from '../../../hooks/useObservableValue';
 import { stopPropagation } from '../../../utils/keyboard';
 import { getMatrixToRoomEvent } from '../../../plugins/matrix-to';
 import { getViaServers } from '../../../plugins/via-servers';
@@ -327,6 +331,47 @@ export const MessageSourceCodeItem = as<
     </>
   );
 });
+
+function MessageCopyTextItem({
+  event,
+  onClose,
+}: {
+  event: MessageEventWithoutRoomId;
+  onClose: () => void;
+}) {
+  const ct = useClient();
+  const roomId = useRoom();
+  const observable = useMemo(
+    () =>
+      event.type === MessageEvent.RoomMessageEncrypted
+        ? ct.decryption.decryptableMessageEvent(roomId, event).decryption
+        : undefined,
+    [ct, event, roomId]
+  );
+  const decrypted = useObservableValueOptionally(observable);
+  const contentEvent = decrypted instanceof EventDecryptionSuccess ? decrypted.event : event;
+  if (contentEvent.type === MessageEvent.RoomMessageEncrypted) return null;
+
+  const { content } = contentEvent;
+  const body = rContent.body(rContent.newContent(content) ?? content);
+  if (!body) return null;
+
+  return (
+    <MenuItem
+      size="300"
+      after={<Icon size="100" src={Icons.Text} />}
+      radii="300"
+      onClick={() => {
+        copyToClipboard(body);
+        onClose();
+      }}
+    >
+      <Text className={css.MessageMenuItemText} as="span" size="T300" truncate>
+        Copy Message
+      </Text>
+    </MenuItem>
+  );
+}
 
 export const MessageCopyLinkItem = as<
   'button',
@@ -1090,6 +1135,7 @@ function EditButtonHost({
 
 export type MessageProps = {
   event: MessageEventWithoutRoomId;
+  editedEvent?: MessageEventWithoutRoomId;
   threadId?: string;
   collapse: boolean;
   highlight: boolean;
@@ -1127,6 +1173,7 @@ export const Message = as<'div', MessageProps>(
     {
       className,
       event,
+      editedEvent,
       threadId,
       collapse,
       highlight,
@@ -1428,6 +1475,9 @@ export const Message = as<'div', MessageProps>(
                     )}
                     {showDeveloperTools && (
                       <MessageSourceCodeItem event={event} onClose={closeMenu} />
+                    )}
+                    {!redacted && !rUnsigned.redactedBecause(event.unsigned) && (
+                      <MessageCopyTextItem event={editedEvent ?? event} onClose={closeMenu} />
                     )}
                     <MessageCopyLinkItem eventId={event.event_id} onClose={closeMenu} />
                     {canPinEvent && <MessagePinItem eventId={event.event_id} onClose={closeMenu} />}
