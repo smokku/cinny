@@ -26,6 +26,7 @@ import {
   createRoomToJoinRuleObservable,
   createRoomToLatestEventObservable,
   createRoomToNameObservable,
+  createRoomToPrivateNameObservable,
   createRoomToReplacementObservable,
   createRoomToSummaryObservable,
   createRoomToTopicObservable,
@@ -89,6 +90,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   const roomToSummary = await createRoomToSummaryObservable(storage, disposer);
   const roomToAlias = createRoomToAliasObservable(state, disposer);
   const roomToName = createRoomToNameObservable(state, disposer);
+  const roomToPrivateName = await createRoomToPrivateNameObservable(storage, disposer);
   const roomToTopic = createRoomToTopicObservable(state, disposer);
   const roomToAvatar = createRoomToAvatarObservable(state, disposer);
   const roomToHistoryVisibility = createRoomToHistoryVisibilityObservable(state, disposer);
@@ -166,6 +168,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     roomToSummary,
     roomToAlias,
     roomToName,
+    roomToPrivateName,
     roomToTopic,
     roomToAvatar,
     roomToHistoryVisibility,

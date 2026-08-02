@@ -125,6 +125,7 @@ export type ClientContext = {
   roomToSummary: ObservableValue<Map<string, RoomSummary>>;
   roomToAlias: ObservableValue<Map<string, string>>;
   roomToName: ObservableValue<Map<string, string>>;
+  roomToPrivateName: ObservableValue<Map<string, string>>;
   roomToTopic: ObservableValue<Map<string, string>>;
   roomToAvatar: ObservableValue<Map<string, string>>;
   roomToHistoryVisibility: ObservableValue<Map<string, HistoryVisibility>>;
@@ -673,6 +674,24 @@ export const createRoomToAliasObservable = (
 
   disposer.collect(roomToAliasObservable);
   return roomToAliasObservable;
+};
+
+export const createRoomToPrivateNameObservable = async (storage: Storage, disposer: Disposer) => {
+  const accountData = await storage.joinAccountData.observableRead.queryIndex(
+    'type',
+    AccountDataType.RoomNamePrivate
+  );
+  const privateNames = new ComputedObservableValue(() => {
+    const names = new Map<string, string>();
+    accountData.read.forEach(({ roomId, event }) => {
+      if ('name' in event.content && typeof event.content.name === 'string') {
+        names.set(roomId, event.content.name);
+      }
+    });
+    return names;
+  }, [accountData]);
+  disposer.collect(accountData, privateNames);
+  return privateNames;
 };
 
 export const createRoomToNameObservable = (

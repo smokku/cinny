@@ -107,7 +107,7 @@ export function RoomMentionAutocomplete({
     allRooms,
     useCallback(
       (rId) => {
-        const name = getRoomName(rId);
+        const name = getRoomName(rId, true);
         if (!name) return 'Unknown Room';
         const alias = ct.roomToAlias.read.get(rId);
         if (alias) return [name, alias];
@@ -150,7 +150,7 @@ export function RoomMentionAutocomplete({
         return;
       }
       const rId = autoCompleteRoomIds[0];
-      const name = getRoomName(rId) ?? 'Unknown';
+      const name = getRoomName(rId, true) ?? 'Unknown';
       handleAutocomplete(ct.roomToAlias.read.get(rId) ?? rId, name);
     });
   });
@@ -163,7 +163,7 @@ export function RoomMentionAutocomplete({
         autoCompleteRoomIds.map((rId) => {
           const dm = mDirects.has(rId);
           const isSpace = ct.spaceRooms.read.has(rId);
-          const name = getRoomName(rId) ?? 'Unknown';
+          const name = getRoomName(rId, true) ?? 'Unknown';
           const alias = ct.roomToAlias.read.get(rId);
           const avatarMxc = getRoomAvatar(rId);
           const avatar = avatarMxc
