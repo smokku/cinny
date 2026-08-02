@@ -30,6 +30,9 @@ import { useRoomStateEvent } from '../../../hooks/storage/useRoomStateEvent';
 import { BannerPreview } from '../../../components/BannerPreview';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../../room-settings/styles.css';
+import { useRoomHeroes } from '../../../hooks/storage/useRoomHeros';
+import { useGetRoomAvatar } from '../../../hooks/storage/useGetRoomAvatar';
+import { useGetRoomName } from '../../../hooks/storage/useGetRoomName';
 import { useRoom } from '../../../hooks/useRoom';
 import { BreakWord, LineClamp3 } from '../../../styles/Text.css';
 import { LINKIFY_OPTS } from '../../../plugins/react-custom-html-parser';
@@ -53,6 +56,7 @@ type RoomProfileEditProps = {
   canEditName: boolean;
   canEditTopic: boolean;
   avatar?: string;
+  fallbackAvatar?: string;
   banner?: string;
   name: string;
   topic: string;
@@ -65,6 +69,7 @@ export function RoomProfileEdit({
   canEditName,
   canEditTopic,
   avatar,
+  fallbackAvatar,
   banner,
   name,
   topic,
@@ -76,10 +81,12 @@ export function RoomProfileEdit({
   const roomId = useRoom();
   const alive = useAlive();
 
+  const [initialName] = useState(name);
   const [roomAvatar, setRoomAvatar] = useState(avatar);
 
-  const avatarUrl = roomAvatar
-    ? mxcToHttp(ct.session.baseUrl, roomAvatar, useAuthentication).thumbnail({
+  const previewAvatar = roomAvatar ?? fallbackAvatar;
+  const avatarUrl = previewAvatar
+    ? mxcToHttp(ct.session.baseUrl, previewAvatar, useAuthentication).thumbnail({
         width: 96,
         height: 96,
         method: 'crop',
@@ -200,7 +207,7 @@ export function RoomProfileEdit({
     if (
       roomAvatar === avatar &&
       roomBanner === banner &&
-      roomName === name &&
+      roomName === initialName.trim() &&
       roomTopic === topic
     ) {
       return;
@@ -209,7 +216,7 @@ export function RoomProfileEdit({
     submit(
       roomAvatar === avatar ? undefined : roomAvatar || null,
       !canEditBanner || roomBanner === banner ? undefined : roomBanner || null,
-      roomName === name ? undefined : roomName,
+      !canEditName || roomName === initialName.trim() ? undefined : roomName,
       roomTopic === topic ? undefined : roomTopic
     ).then(
       () => {
@@ -349,7 +356,7 @@ export function RoomProfileEdit({
         <Text size="L400">Name</Text>
         <Input
           name="nameInput"
-          defaultValue={name}
+          defaultValue={initialName}
           variant="Secondary"
           radii="300"
           readOnly={!canEditName || submitting}
@@ -413,7 +420,14 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
   const bannerEvent = useRoomStateEvent(roomId, StateEventType.RoomBanner, '');
   const banner = ObjectReader.string(bannerEvent.value?.event.content, 'url');
   const avatar = roomToAvatar.get(roomId);
-  const name = roomToName.get(roomId);
+  const direct = useObservableValue(ct.directRooms).has(roomId);
+  const getRoomHeroes = useRoomHeroes();
+  const getRoomAvatar = useGetRoomAvatar(getRoomHeroes);
+  const fallbackAvatar = direct && !avatar ? getRoomAvatar(roomId) : undefined;
+  const displayAvatar = avatar ?? fallbackAvatar;
+  const getRoomName = useGetRoomName(getRoomHeroes);
+  const name = getRoomName(roomId);
+  const publicName = roomToName.get(roomId) ?? (direct ? getRoomName(roomId, true) : undefined);
   const topic = roomToTopic.get(roomId);
   const joinRule = roomToJoinRule.get(roomId);
 
@@ -423,8 +437,8 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
   const canEditBanner = permissions.stateEvent(StateEventType.RoomBanner, myUserId);
   const canEdit = canEditBanner || canEditAvatar || canEditName || canEditTopic;
 
-  const avatarUrl = avatar
-    ? mxcToHttp(ct.session.baseUrl, avatar, useAuthentication).thumbnail({
+  const avatarUrl = displayAvatar
+    ? mxcToHttp(ct.session.baseUrl, displayAvatar, useAuthentication).thumbnail({
         width: 96,
         height: 96,
         method: 'crop',
@@ -455,8 +469,9 @@ export function RoomProfile({ permissions }: RoomProfileProps) {
             canEditName={canEditName}
             canEditTopic={canEditTopic}
             avatar={avatar}
+            fallbackAvatar={fallbackAvatar}
             banner={banner}
-            name={name ?? ''}
+            name={publicName ?? ''}
             topic={topic ?? ''}
             joinRule={joinRule}
             onClose={handleCloseEdit}

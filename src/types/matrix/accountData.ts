@@ -26,7 +26,10 @@ export enum AccountDataEvent {
   CrossSigningUser = 'm.cross_signing.user_signing',
   MegolmBackupV1 = 'm.megolm_backup.v1',
 }
+export type RoomNamePrivateContent = { name?: string };
+
 export enum AccountDataType {
+  RoomNamePrivate = 'de.gematik.msc4431.room.name.private',
   PushRules = 'm.push_rules',
   Direct = 'm.direct',
   IgnoredUserList = 'm.ignored_user_list',

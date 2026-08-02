@@ -16,16 +16,19 @@ import { getMxIdLocalPart } from '../../utils/matrix';
 import { roomMemberContentDisplayname, roomMemberContentMembership } from '../../utils/room';
 import { roomToHeroMembersAtom } from '../../state/room/roomToHeroMembers';
 
-export type GetRoomNameCallback = (roomId: string) => string | undefined;
+export type GetRoomNameCallback = (roomId: string, publicName?: boolean) => string | undefined;
 
 export const useGetRoomName = (getRoomHeroes: GetRoomHeroesCallback): GetRoomNameCallback => {
   const ct = useClient();
   const roomToName = useObservableValue(ct.roomToName);
+  const privateNames = useObservableValue(ct.roomToPrivateName);
   const roomToAlias = useObservableValue(ct.roomToAlias);
   const roomToHeroMembers = useAtomValue(roomToHeroMembersAtom);
 
   const getRoomName: GetRoomNameCallback = useCallback(
-    (roomId: string) => {
+    (roomId, publicName = false) => {
+      const privateName = privateNames.get(roomId);
+      if (!publicName && privateName !== undefined) return privateName;
       const name = roomToName.get(roomId);
       if (name) return name;
 
@@ -60,7 +63,7 @@ export const useGetRoomName = (getRoomHeroes: GetRoomHeroesCallback): GetRoomNam
 
       return `${heroNames.slice(0, -1).join(', ')} & ${heroNames.at(-1)}`;
     },
-    [roomToName, roomToAlias, getRoomHeroes, roomToHeroMembers]
+    [privateNames, roomToName, roomToAlias, getRoomHeroes, roomToHeroMembers]
   );
 
   return getRoomName;

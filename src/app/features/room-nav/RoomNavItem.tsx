@@ -48,6 +48,7 @@ import {
   getRoomNotificationModeIcon,
   RoomNotificationMode,
 } from '../../hooks/useRoomsNotificationPreferences';
+import { PersonalRoomNameItem } from '../room/PersonalRoomNameItem';
 import { RoomNotificationModeSwitcher } from '../../components/RoomNotificationSwitcher';
 import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { getRoomPermissionsAPI, useRoomPermissions } from '../../hooks/useRoomPermissions';
@@ -156,6 +157,7 @@ const RoomNavItemMenu = forwardRef<HTMLDivElement, RoomNavItemMenuProps>(
               </MenuItem>
             )}
           </RoomNotificationModeSwitcher>
+          <PersonalRoomNameItem roomId={roomId} requestClose={requestClose} />
         </Box>
         <Line variant="Surface" size="300" />
         <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
