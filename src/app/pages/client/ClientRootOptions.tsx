@@ -29,6 +29,8 @@ import { deleteClientCryptoStorage } from '../../../client/crypto';
 import { useSession } from '../../hooks/useSessions';
 import { clearUserLocalStorage } from '../../../client/localStorage';
 import { removeSession } from '../../../client/sessions';
+import { getAuthJSONRequest } from '../../../client/request';
+import { disableWebPush } from '../../../client/webPush';
 
 export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
   const session = useSession();
@@ -58,6 +60,11 @@ export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
       return;
     }
 
+    await disableWebPush(
+      getAuthJSONRequest(session.baseUrl, session.accessToken),
+      session,
+      true
+    ).catch(() => undefined);
     await deleteClientCryptoStorage(session);
     await deleteClientStorage(session);
     clearUserLocalStorage(session.userId);

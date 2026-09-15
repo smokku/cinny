@@ -56,6 +56,7 @@ import { CallSessions } from './call';
 import { randomStr } from '../app/utils/common';
 import { ReadMarker } from './ReadMarker';
 import { MemberCache } from './MemberCache';
+import { disableWebPush } from './webPush';
 
 export type InitializeClientResult = {
   ct: ClientContext;
@@ -141,6 +142,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   const logoutObservable = createLogoutObservable(syncObservable, disposer);
   const logoutManager = new LogoutManager(logoutObservable, requestAuthJSON, async () => {
     disposer.run();
+    await disableWebPush(requestAuthJSON, session, true).catch(() => undefined);
     await deleteCryptoStorage();
     await deleteStorage();
     clearUserLocalStorage(session.userId);

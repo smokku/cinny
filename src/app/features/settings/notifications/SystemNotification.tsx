@@ -20,6 +20,8 @@ import { getNotificationState, usePermissionState } from '../../../hooks/usePerm
 import { useEmailNotifications } from '../../../hooks/useEmailNotifications';
 import { AsyncStatus, useAsyncCallback } from '../../../hooks/useAsyncCallback';
 import { useClient } from '../../../hooks/useClient';
+import { supportsWebPush } from '../../../../client/webPush';
+import { WebPushNotification } from './WebPushNotification';
 
 function EmailNotification() {
   const branding = clientBranding(useClientConfig());
@@ -149,6 +151,7 @@ export function SystemNotification() {
           }
         />
       </SequenceCard>
+      {supportsWebPush() && <WebPushNotification />}
       <SequenceCard
         className={SequenceCardStyle}
         variant="SurfaceVariant"

@@ -10,6 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAtomValue } from 'jotai';
 import { useNavigate } from 'react-router-dom';
+import { useWebPushStatus } from '../../hooks/useWebPushStatus';
 import { useSetting } from '../../state/hooks/settings';
 import { roomToNotificationsAtom } from '../../state/room/roomToNotifications';
 import { notificationPermission, setFavicon, tryNotify } from '../../utils/dom';
@@ -66,7 +67,7 @@ function FaviconUpdater() {
   return null;
 }
 
-function InviteNotifications() {
+function InviteNotifications({ webPushActive }: { webPushActive: boolean }) {
   const ct = useClient();
   const navigate = useNavigate();
 
@@ -99,7 +100,7 @@ function InviteNotifications() {
       const prevCount = prevInviteCount.current;
 
       if (invites.length > prevCount) {
-        if (showNotifications && notificationPermission('granted')) {
+        if (!webPushActive && showNotifications && notificationPermission('granted')) {
           tryNotify(() => notify(invites.length - prevCount));
         }
 
@@ -113,12 +114,12 @@ function InviteNotifications() {
     const unsub = ct.rooms.invite.subscribe(handleInvite);
 
     return unsub;
-  }, [ct, showNotifications, notificationSound, notify, play]);
+  }, [ct, webPushActive, showNotifications, notificationSound, notify, play]);
 
   return null;
 }
 
-function MessageNotifications() {
+function MessageNotifications({ webPushActive }: { webPushActive: boolean }) {
   const ct = useClient();
   const navigate = useNavigate();
   const notifRef = useRef<Notification>();
@@ -168,25 +169,28 @@ function MessageNotifications() {
         play();
       }
 
-      if (showNotifications && notificationPermission('granted')) {
+      if (!webPushActive && showNotifications && notificationPermission('granted')) {
         tryNotify(() => notify(notifications.count));
       }
     }
 
     prevNotificationCount.current = notifications.count;
-  }, [notifications, notificationSound, showNotifications, ct, notify, play]);
+  }, [notifications, notificationSound, webPushActive, showNotifications, ct, notify, play]);
 
   return null;
 }
 
 export function ClientNonUIFeatures() {
+  const { data: webPushStatus } = useWebPushStatus();
+  const webPushActive = webPushStatus === 'active';
+
   return (
     <>
       <SystemEmojiFeature />
       <PageZoomFeature />
       <FaviconUpdater />
-      <InviteNotifications />
-      <MessageNotifications />
+      <InviteNotifications webPushActive={webPushActive} />
+      <MessageNotifications webPushActive={webPushActive} />
     </>
   );
 }

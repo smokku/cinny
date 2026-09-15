@@ -16,8 +16,10 @@ import {
   removeFallbackSession,
   Session,
   Sessions,
+  userHasSession,
 } from '../../client/sessions';
 import { getLocalStorageItem, setLocalStorageItem } from '../../client/localStorage';
+import { WEB_PUSH_ACCOUNT_PARAM } from '../../client/webPushStore';
 
 const baseSessionsAtom = atomWithLocalStorage<Sessions>(
   CLIENT_SESSIONS_STORE_KEY,
@@ -64,4 +66,9 @@ export const sessionsAtom = atom<Sessions, [SessionsAction], undefined>(
   }
 );
 
-export const sessionUserIdAtom = atom<string | undefined>(getLastActiveUserId());
+const notificationAccount = new URLSearchParams(window.location.search).get(WEB_PUSH_ACCOUNT_PARAM);
+export const sessionUserIdAtom = atom<string | undefined>(
+  notificationAccount && userHasSession(notificationAccount)
+    ? notificationAccount
+    : getLastActiveUserId()
+);

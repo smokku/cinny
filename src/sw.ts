@@ -9,8 +9,11 @@ Please see LICENSE file in root of repository for full details.
 
 /// <reference lib="WebWorker" />
 
-export type {};
+import { registerWebPushHandlers } from './sw-webPush';
+
 declare const self: ServiceWorkerGlobalScope;
+
+registerWebPushHandlers(self);
 
 type SessionInfo = {
   accessToken: string;
