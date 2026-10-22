@@ -11,6 +11,7 @@ import React, { useRef } from 'react';
 import { Box, Line } from 'folds';
 import { useParams } from 'react-router-dom';
 import { useAtomValue } from 'jotai';
+import { ForumEventFocus } from '../forum/ForumEventFocus';
 import { ForumView } from '../forum/ForumView';
 import { RoomView } from './RoomView';
 import { MembersDrawer } from './MembersDrawer';
@@ -81,6 +82,9 @@ export function Room({ forumView = false }: { forumView?: boolean }) {
           <CanMessageProvider>
             {timeline && (
               <Box grow="Yes">
+                {forumView && eventId && (
+                  <ForumEventFocus key={eventId} timeline={timeline} eventId={eventId} />
+                )}
                 <TimelineViewProvider value={timeline}>
                   {callView && (screenSize === ScreenSize.Desktop || !chat) && (
                     <Box grow="Yes" direction="Column">

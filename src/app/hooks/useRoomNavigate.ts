@@ -76,7 +76,7 @@ export const useRoomNavigate = () => {
 
         navigate(
           forum
-            ? getSpaceForumPath(pSpaceIdOrAlias, roomIdOrAlias)
+            ? getSpaceForumPath(pSpaceIdOrAlias, roomIdOrAlias, eventId)
             : getSpaceRoomPath(
                 pSpaceIdOrAlias,
                 openSpaceTimeline ? roomId : roomIdOrAlias,
@@ -89,14 +89,16 @@ export const useRoomNavigate = () => {
 
       if (mDirects.has(roomId)) {
         navigate(
-          forum ? getDirectForumPath(roomIdOrAlias) : getDirectRoomPath(roomIdOrAlias, eventId),
+          forum
+            ? getDirectForumPath(roomIdOrAlias, eventId)
+            : getDirectRoomPath(roomIdOrAlias, eventId),
           opts
         );
         return;
       }
 
       navigate(
-        forum ? getHomeForumPath(roomIdOrAlias) : getHomeRoomPath(roomIdOrAlias, eventId),
+        forum ? getHomeForumPath(roomIdOrAlias, eventId) : getHomeRoomPath(roomIdOrAlias, eventId),
         opts
       );
     },
