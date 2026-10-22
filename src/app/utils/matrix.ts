@@ -19,6 +19,8 @@ import { IImageInfo, IThumbnailContent, IVideoInfo } from '../../types/matrix/co
 import { AccountDataType } from '../../types/matrix/accountData';
 import { ClientContext } from '../../client/context';
 import { JoinRoomMemberObject } from '../../client/storage/collections';
+import { activityTsScope, factoryRoomIdByActivity } from './sort';
+import { roomMemberContentMembership } from './room';
 import { rError } from '../../client/reader';
 
 const DOMAIN_REGEX = /\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}\b/;
@@ -121,22 +123,6 @@ export const decryptFile = async (
 
 export type UploadContent = File | Blob;
 
-export const getUserDirectRooms = (ct: ClientContext, userId: string): string[] => {
-  const rooms = Object.keys(ct.roomToSummary.read);
-  const directRooms = rooms.filter((roomId) => {
-    const summary = ct.roomToSummary.read.get(roomId);
-    const heroes = summary?.['m.heroes'];
-    return (
-      Array.isArray(heroes) &&
-      heroes.length === 1 &&
-      heroes[1] === userId &&
-      ct.directRooms.read.has(roomId)
-    );
-  });
-
-  return directRooms;
-};
-
 export const guessDmRoomUserId = (members: JoinRoomMemberObject[], myUserId: string): string => {
   let oldestMemberTs: number | undefined;
   let oldestMember: JoinRoomMemberObject | undefined;
@@ -168,6 +154,63 @@ const getUserIdToRoomIds = (content?: Record<string, unknown>): Record<string, s
   }
   return userIdToRoomIds;
 };
+
+const PRESENT_MEMBERSHIPS = new Set<string>(['join', 'invite']);
+
+export const getDMRoomFor = async (
+  ct: ClientContext,
+  userId: string
+): Promise<string | undefined> => {
+  const direct = await ct.storage.accountData.read.get(AccountDataType.Direct);
+  const content = direct?.event.content as Record<string, unknown> | undefined;
+  const roomIds = getUserIdToRoomIds(content)[userId] ?? [];
+  const joined = new Set(ct.rooms.join.read);
+  const tagged = roomIds
+    .filter((roomId) => joined.has(roomId))
+    .sort(factoryRoomIdByActivity(activityTsScope(ct, ct.roomToLatestEvent.read)));
+  if (tagged.length === 1) return tagged[0];
+
+  const members = ct.storage.joinRoomMember.read;
+  const peerEvents = await members.queryIndex('userId', userId);
+  const membershipByRoom = new Map(
+    peerEvents.map(
+      ({ roomId, event }) => [roomId, roomMemberContentMembership(event.content)] as const
+    )
+  );
+  if (tagged.length > 0) {
+    // Prefer a room the other user is still part of over an abandoned one.
+    return (
+      tagged.find((roomId) => PRESENT_MEMBERSHIPS.has(membershipByRoom.get(roomId) ?? '')) ??
+      tagged[0]
+    );
+  }
+
+  const candidates = ct.rooms.join.read.filter((roomId) => {
+    if (
+      !ct.encryptedRooms.read.has(roomId) ||
+      ct.directRooms.read.has(roomId) ||
+      ct.roomToType.read.get(roomId)
+    )
+      return false;
+    const summary = ct.roomToSummary.read.get(roomId);
+    const joinedCount = summary?.['m.joined_member_count'];
+    const invitedCount = summary?.['m.invited_member_count'];
+    if ((joinedCount ?? 0) + (invitedCount ?? 0) > 2) return false;
+
+    // Lazy-loaded member records alone cannot establish that this is a two-person room.
+    if (!ct.pendingMemberRooms.read.includes(roomId)) return membershipByRoom.has(roomId);
+    if (joinedCount === undefined || invitedCount === undefined) return false;
+    const membership = membershipByRoom.get(roomId);
+    if (membership) return PRESENT_MEMBERSHIPS.has(membership);
+    const heroes = summary?.['m.heroes'];
+    return heroes?.length === 1 && heroes[0] === userId;
+  });
+  const memberKeys = await Promise.all(
+    candidates.map((roomId) => members.queryIndexKeys('roomId', roomId, { limit: 3 }))
+  );
+  return candidates.find((_, index) => memberKeys[index].length <= 2);
+};
+
 export const addRoomIdToMDirect = async (
   ct: ClientContext,
   roomId: string,

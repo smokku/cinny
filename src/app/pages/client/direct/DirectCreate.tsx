@@ -8,11 +8,12 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Icon, IconButton, Icons, Scroll } from 'folds';
+import { useSearchParams } from 'react-router-dom';
+import { Box, Icon, IconButton, Icons, Scroll, Spinner } from 'folds';
+import { useQuery } from '@tanstack/react-query';
 import { getDirectCreateSearchParams } from '../../pathSearchParam';
-import { getDirectRoomPath } from '../../pathUtils';
-import { getUserDirectRooms } from '../../../utils/matrix';
+import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
+import { getDMRoomFor } from '../../../utils/matrix';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import {
   Page,
@@ -30,19 +31,23 @@ export function DirectCreate() {
   const ct = useClient();
   const screenSize = useScreenSizeContext();
 
-  const navigate = useNavigate();
+  const { navigateRoom } = useRoomNavigate();
   const [searchParams] = useSearchParams();
   const { userId } = getDirectCreateSearchParams(searchParams);
 
+  const lookup = useQuery({
+    queryKey: ['existing-direct-room', ct.session.baseUrl, ct.session.userId, userId],
+    queryFn: async () => (userId && (await getDMRoomFor(ct, userId))) || null,
+    enabled: !!userId,
+    networkMode: 'always',
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const roomId = lookup.data;
   useEffect(() => {
-    if (userId) {
-      const directRooms = getUserDirectRooms(ct, userId);
-      if (directRooms.length > 0) {
-        const roomId = directRooms[0];
-        navigate(getDirectRoomPath(roomId), { replace: true });
-      }
-    }
-  }, [ct, navigate, userId]);
+    if (roomId && !lookup.isFetching) navigateRoom(roomId, undefined, { replace: true });
+  }, [roomId, lookup.isFetching, navigateRoom]);
 
   return (
     <Page>
@@ -70,7 +75,11 @@ export function DirectCreate() {
                     title="Create Chat"
                     subTitle="Start a private, encrypted chat by entering a user ID."
                   />
-                  <CreateChat defaultUserId={userId} />
+                  {userId && (lookup.isFetching || roomId) ? (
+                    <Spinner size="300" aria-label="Looking for an existing chat" />
+                  ) : (
+                    <CreateChat key={userId} defaultUserId={userId} />
+                  )}
                 </Box>
               </PageHeroSection>
             </PageContentCenter>
