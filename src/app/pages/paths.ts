@@ -49,7 +49,8 @@ export type _RoomSearchParams = {
   /* comma separated string of servers */
   viaServers?: string;
 };
-export const _ROOM_FORUM_PATH = ':roomIdOrAlias/forum/';
+export const ROOM_TIMELINE_SEARCH_PARAM = 'timeline';
+export const _ROOM_FORUM_PATH = ':roomIdOrAlias/forum/:eventId?/';
 export const _ROOM_PATH = ':roomIdOrAlias/:eventId?/';
 
 export const HOME_PATH = '/home/';

@@ -42,6 +42,7 @@ export const useRoomEvent = (
   eventId: string,
   getLocally?: () => MessageEventWithoutRoomId | undefined
 ) => {
+  const ct = useClient();
   const event = useMemo(() => {
     if (getLocally) return getLocally();
     return undefined;
@@ -51,7 +52,7 @@ export const useRoomEvent = (
 
   const { data, error } = useQuery({
     enabled: event === undefined,
-    queryKey: [roomId, eventId],
+    queryKey: [ct.session.baseUrl, ct.session.userId, roomId, eventId],
     queryFn: fetchEvent,
     staleTime: Infinity,
     gcTime: 60 * 60 * 1000, // 1hour

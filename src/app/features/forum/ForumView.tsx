@@ -3,6 +3,7 @@ import { Box, Button, Icon, IconButton, Icons, Scroll, Spinner, Text, config } f
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Timeline } from '../../../client/room';
 import { useClient } from '../../hooks/useClient';
+import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 import { useRoom } from '../../hooks/useRoom';
 import { useRoomThreads } from '../../hooks/useRoomThreads';
 import { useObservableValue } from '../../hooks/useObservableValue';
@@ -50,6 +51,7 @@ export function ForumView({ timeline }: { timeline: Timeline }) {
   const ct = useClient();
   const roomId = useRoom();
   const editor = useEditor();
+  const { navigateRoom } = useRoomNavigate();
   const roomViewRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLDivElement>(null);
@@ -266,7 +268,7 @@ export function ForumView({ timeline }: { timeline: Timeline }) {
                     onClick={handleOpenThread}
                     timeline={timeline}
                     replyEventId={getForumReplyId(event)}
-                    onReferenceClick={handleOpenThread}
+                    onReferenceClick={(id) => navigateRoom(roomId, id)}
                     getMemberPowerTag={getMemberPowerTag}
                     reactionSender={reactionSender}
                     canRedactReaction={canRedact || canDeleteOwn}

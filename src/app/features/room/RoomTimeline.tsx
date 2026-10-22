@@ -18,8 +18,10 @@ import React, {
 } from 'react';
 import { ReactEditor } from 'slate-react';
 import { Editor } from 'slate';
+import { useNavigate, useLocation, resolvePath } from 'react-router-dom';
 import { Box, Scroll, config, toRem } from 'folds';
 import { MessageEventWithoutRoomId } from 'neurone/lib/api/types';
+import { ROOM_TIMELINE_SEARCH_PARAM } from '../../pages/paths';
 import { useVirtualPaginator } from '../../hooks/useVirtualPaginator';
 import {
   DefaultPlaceholder,
@@ -268,12 +270,18 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
   );
 
   const { navigateRoom } = useRoomNavigate();
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     if (eventId) {
       handleOpenEvent(eventId);
-      navigateRoom(roomId, undefined, { replace: true });
+      if (new URLSearchParams(search).get(ROOM_TIMELINE_SEARCH_PARAM) === 'true') {
+        navigate({ pathname: resolvePath('..', pathname).pathname, search }, { replace: true });
+      } else {
+        navigateRoom(roomId, undefined, { replace: true });
+      }
     }
-  }, [roomId, eventId, navigateRoom, handleOpenEvent]);
+  }, [roomId, eventId, navigateRoom, handleOpenEvent, navigate, pathname, search]);
 
   const handleUserClick = useUserClickHandler();
   const handleUsernameClick = useUsernameClickHandler(editor);
