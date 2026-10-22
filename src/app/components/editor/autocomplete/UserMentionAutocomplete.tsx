@@ -7,7 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { useEffect, KeyboardEvent as ReactKeyboardEvent, useCallback } from 'react';
+import React, { useEffect, useMemo, KeyboardEvent as ReactKeyboardEvent, useCallback } from 'react';
 import { Editor } from 'slate';
 import { Avatar, Icon, Icons, MenuItem, Text } from 'folds';
 
@@ -16,6 +16,7 @@ import { AutocompleteMenu } from './AutocompleteMenu';
 import { GetRoomMemberMembershipCallback, useRoomMembersAPI } from '../../../hooks/useRoomMembers';
 import { UseAsyncSearchOptions, useAsyncSearch } from '../../../hooks/useAsyncSearch';
 import { onTabPress } from '../../../utils/keyboard';
+import { normalize } from '../../../utils/AsyncSearch';
 import { createMentionElement, moveCursor, replaceWithElement } from '../utils';
 import { useKeyDown } from '../../../hooks/useKeyDown';
 import { getMxIdServer, isUserId } from '../../../utils/matrix';
@@ -101,16 +102,20 @@ export function UserMentionAutocomplete({
   const roomAliasOrId = ct.roomToAlias.read.get(roomId) || roomId;
   const membersAPI = useRoomMembersAPI();
   const members = membersAPI.memberEventsResult.value ?? EMPTY_MEMBER_LIST;
+  const mentionableMembers = useMemo(
+    () => members.filter(withAllowedMembership(membersAPI.getMembership)),
+    [members, membersAPI]
+  );
 
   const [result, search, resetSearch] = useAsyncSearch(
-    members,
+    mentionableMembers,
     useCallback((m, q) => getMemberSearchStr(m, q, membersAPI), [membersAPI]),
     SEARCH_OPTIONS
   );
 
-  const autoCompleteMembers = (result ? result.items.slice(0, 20) : members.slice(0, 20)).filter(
-    withAllowedMembership(membersAPI.getMembership)
-  );
+  // Ignore results still in flight for an older query.
+  const matchingResult = result?.query === normalize(query.text) ? result.items : undefined;
+  const autoCompleteMembers = (query.text ? matchingResult : mentionableMembers)?.slice(0, 20);
 
   useEffect(() => {
     if (query.text) search(query.text);
@@ -134,6 +139,7 @@ export function UserMentionAutocomplete({
         handleAutocomplete(roomAliasOrId, '@room');
         return;
       }
+      if (!autoCompleteMembers) return;
       if (autoCompleteMembers.length === 0) {
         const userId = userIdFromQueryText(ct.session.userId, query.text);
         handleAutocomplete(userId, userId);
@@ -144,6 +150,8 @@ export function UserMentionAutocomplete({
     });
   });
 
+  if (!autoCompleteMembers && query.text !== 'room') return null;
+
   return (
     <AutocompleteMenu headerContent={<Text size="L400">Mentions</Text>} requestClose={requestClose}>
       {query.text === 'room' && (
@@ -153,14 +161,14 @@ export function UserMentionAutocomplete({
           handleAutocomplete={handleAutocomplete}
         />
       )}
-      {autoCompleteMembers.length === 0 ? (
+      {autoCompleteMembers?.length === 0 ? (
         <UnknownMentionItem
           userId={userIdFromQueryText(ct.session.userId, query.text)}
           name={userIdFromQueryText(ct.session.userId, query.text)}
           handleAutocomplete={handleAutocomplete}
         />
       ) : (
-        autoCompleteMembers.map((roomMember) => {
+        autoCompleteMembers?.map((roomMember) => {
           const name = membersAPI.getName(roomMember.userId);
           const avatarMxcUrl = membersAPI.getAvatar(roomMember.userId);
           const avatarUrl = avatarMxcUrl
