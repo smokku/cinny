@@ -28,7 +28,7 @@ import { putAccountData } from 'neurone/lib/api/matrix/client/v3/user';
 import { getTimestampToEvent, GetTimestampToEventOK } from 'neurone/lib/api/matrix/client/v1/rooms';
 import {
   addRoomIdToMDirect,
-  getUserDirectRooms,
+  getDMRoomFor,
   guessDmRoomUserId,
   isRoomAlias,
   isRoomId,
@@ -231,7 +231,7 @@ export const useCommands = (): CommandRecord => {
           const userIds = rawIds.filter((id) => isUserId(id) && id !== ct.session.userId);
           if (userIds.length === 0) return;
           if (userIds.length === 1) {
-            const dmRoomId = getUserDirectRooms(ct, userIds[0])[0];
+            const dmRoomId = await getDMRoomFor(ct, userIds[0]);
             if (dmRoomId) {
               navigateRoom(dmRoomId);
               return;
