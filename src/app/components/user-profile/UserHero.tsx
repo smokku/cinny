@@ -44,6 +44,7 @@ import { useRoomHeroes } from '../../hooks/storage/useRoomHeros';
 import { useGetRoomName } from '../../hooks/storage/useGetRoomName';
 import { useCreateRoomMembersAPI } from '../../hooks/useRoomMembers';
 import { useMessageParserOptions } from '../../hooks/useMessageParserOptions';
+import { useUserRoomProfileState } from '../../state/hooks/userRoomProfile';
 
 export function UserHero({ children }: { children: ReactNode }) {
   return (
@@ -234,13 +235,16 @@ export function UserHeroName({ displayName, userId, pronouns, showFullId }: User
 
 export function UserHeroBiography({ bio }: { bio: UserBiography }) {
   const roomId = useRoom();
+  const profile = useUserRoomProfileState();
   const members = useCreateRoomMembersAPI(roomId);
   const getRoomHeroes = useRoomHeroes();
   const getRoomName = useGetRoomName(getRoomHeroes);
   const { htmlReactParserOptions, linkifyOpts } = useMessageParserOptions(
     roomId,
     getRoomName,
-    members.getName
+    members.getName,
+    undefined,
+    profile
   );
 
   return (

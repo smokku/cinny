@@ -18,6 +18,7 @@ import {
   makeMentionCustomProps,
   renderMatrixMention,
 } from '../plugins/react-custom-html-parser';
+import type { UserRoomProfileState } from '../state/userRoomProfile';
 import { useClient } from './useClient';
 import { useMentionClickHandler } from './useMentionClickHandler';
 import { useSpoilerClickHandler } from './useSpoilerClickHandler';
@@ -57,12 +58,13 @@ export const useMessageParserOptions = (
   roomId: string,
   getRoomName: GetRoomNameCallback,
   getMemberName: GetRoomMemberNameCallback,
-  highlightRegex?: RegExp
+  highlightRegex?: RegExp,
+  profile?: Pick<UserRoomProfileState, 'cords' | 'position'>
 ) => {
   const ct = useClient();
   const useAuthentication = useMediaAuthentication();
 
-  const mentionClickHandler = useMentionClickHandler(roomId);
+  const mentionClickHandler = useMentionClickHandler(roomId, profile);
   const spoilerClickHandler = useSpoilerClickHandler();
 
   const linkifyOpts = useMemo<LinkifyOpts>(
