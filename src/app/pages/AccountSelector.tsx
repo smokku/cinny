@@ -9,18 +9,12 @@ Please see LICENSE file in root of repository for full details.
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Avatar, Badge, Box, Button, config, Icon, Icons, Text } from 'folds';
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue } from 'jotai';
 import { AuthLayout, AuthLogo } from '../components/auth-layout';
 import { SequenceCard } from '../components/sequence-card';
 import { SettingTile } from '../components/setting-tile';
-import {
-  getAppPathFromHref,
-  getHomePath,
-  getLoginPath,
-  getOriginBaseUrl,
-  getRegisterPath,
-} from './pathUtils';
+import { joinPathComponent, getHomePath, getLoginPath, getRegisterPath } from './pathUtils';
 import { getMxIdLocalPart, getMxIdServer } from '../utils/matrix';
 import { UserAvatar } from '../components/user-avatar';
 import { SessionContextProvider, useSessions } from '../hooks/useSessions';
@@ -185,7 +179,7 @@ export function AccountSelector() {
 }
 
 export function ClientAccountSelector() {
-  const clientConfig = useClientConfig();
+  const location = useLocation();
 
   const prevUserIdRef = useRef<string>();
 
@@ -218,17 +212,8 @@ export function ClientAccountSelector() {
   }, [userId]);
 
   if (!session) {
+    setAfterLoginRedirectPath(joinPathComponent(location));
     return <AccountSelector />;
-  }
-
-  if (sessions.length === 0) {
-    const afterLoginPath = getAppPathFromHref(
-      getOriginBaseUrl(clientConfig.hashRouter),
-      window.location.href
-    );
-    if (afterLoginPath) setAfterLoginRedirectPath(afterLoginPath);
-
-    return <Navigate to={getLoginPath()} replace />;
   }
 
   return (

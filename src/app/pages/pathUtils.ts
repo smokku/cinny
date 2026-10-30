@@ -21,6 +21,7 @@ import {
   HOME_ROOM_PATH,
   HOME_SEARCH_PATH,
   LOGIN_PATH,
+  MATRIX_LINK_PATH,
   INBOX_INVITES_PATH,
   INBOX_NOTIFICATIONS_PATH,
   INBOX_PATH,
@@ -56,7 +57,7 @@ export const getOriginBaseUrl = (hashRouterConfig?: HashRouterConfig): string =>
   const baseUrl = `${trimTrailingSlash(window.location.origin)}${import.meta.env.BASE_URL}`;
 
   if (hashRouterConfig?.enabled) {
-    return `${trimTrailingSlash(baseUrl)}/#${hashRouterConfig.basename}`;
+    return `${trimTrailingSlash(baseUrl)}/#${hashRouterConfig.basename ?? '/'}`;
   }
 
   return baseUrl;
@@ -201,3 +202,13 @@ export const getCreatePath = (): string => CREATE_PATH;
 export const getInboxPath = (): string => INBOX_PATH;
 export const getInboxNotificationsPath = (): string => INBOX_NOTIFICATIONS_PATH;
 export const getInboxInvitesPath = (): string => INBOX_INVITES_PATH;
+
+// The manifest enters through the app root so static hosts and hash routers work too.
+export const getMatrixLaunchPath = (href: string): string | undefined => {
+  const url = new URL(href);
+  const base = new URL(getOriginBaseUrl());
+  const uri = url.searchParams.get('matrix-uri');
+  if (url.origin !== base.origin || url.pathname !== base.pathname || uri === null)
+    return undefined;
+  return withSearchParam(MATRIX_LINK_PATH, { uri });
+};

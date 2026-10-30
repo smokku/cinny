@@ -37,9 +37,9 @@ export const useRoomNavigate = () => {
   const [developerTools] = useSetting('developerTools');
 
   const navigateSpace = useCallback(
-    (roomId: string) => {
+    (roomId: string, opts?: NavigateOptions) => {
       const roomIdOrAlias = ct.roomToAlias.read.get(roomId) ?? roomId;
-      navigate(getSpacePath(roomIdOrAlias));
+      navigate(getSpacePath(roomIdOrAlias), opts);
     },
     [ct, navigate]
   );
