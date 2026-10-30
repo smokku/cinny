@@ -11,7 +11,14 @@ const MATRIX_URI = 'matrix:';
 
 const encodeMatrixId = (id: string): string => encodeURIComponent(id).replace(/%3A/gi, ':');
 
-const decodeMatrixId = (id: string): string => decodeURIComponent(id);
+const decodeMatrixId = (id: string, sigil: string): string | undefined => {
+  try {
+    const value = decodeURIComponent(id);
+    return value.startsWith(sigil) ? value : sigil + value;
+  } catch {
+    return undefined;
+  }
+};
 
 const withViaServers = (uri: string, viaServers: string[]): string =>
   `${uri}?${viaServers.map((server) => `via=${encodeURIComponent(server)}`).join('&')}`;
@@ -57,18 +64,15 @@ const MATRIX_URI_TEST = /^matrix:/i;
 
 export const testMatrixUri = (uri: string): boolean => MATRIX_URI_TEST.test(uri);
 
-const MATRIX_URI_USER = /^matrix:u\/([^/?#]+)\/?$/i;
-
-const MATRIX_URI_ROOM = /^matrix:(?:r|roomid)\/([^/?#]+)\/?(\?[^#]*)?$/i;
-
-const MATRIX_URI_ROOM_EVENT = /^matrix:roomid\/([^/?#]+)\/e\/([^/?#]+)\/?(\?[^#]*)?$/i;
+// Accept standard sigil-less IDs as well as the sigiled IDs emitted by older clients.
+const MATRIX_URI_USER = /^matrix:(?:u|user)\/([^/?#]+)\/?(?:\?[^#]*)?$/i;
+const MATRIX_URI_ROOM = /^matrix:(r|room|roomid)\/([^/?#]+)\/?(\?[^#]*)?$/i;
+const MATRIX_URI_ROOM_EVENT =
+  /^matrix:(r|room|roomid)\/([^/?#]+)\/(?:e|event)\/([^/?#]+)\/?(\?[^#]*)?$/i;
 
 export const parseMatrixUriUser = (uri: string): string | undefined => {
   const match = uri.match(MATRIX_URI_USER);
-  if (!match) return undefined;
-
-  const userId = decodeMatrixId(match[1]);
-  return userId.startsWith('@') ? userId : `@${userId}`;
+  return match ? decodeMatrixId(match[1], '@') : undefined;
 };
 
 const parseViaServers = (searchStr?: string): string[] | undefined => {
@@ -79,31 +83,31 @@ const parseViaServers = (searchStr?: string): string[] | undefined => {
   return viaServers.length === 0 ? undefined : viaServers;
 };
 
+const decodeRoomId = (type: string, id: string) =>
+  decodeMatrixId(id, type.toLowerCase() === 'roomid' ? '!' : '#');
+
 export const parseMatrixUriRoom = (uri: string): MatrixUriRoom | undefined => {
   const match = uri.match(MATRIX_URI_ROOM);
   if (!match) return undefined;
-
-  const roomIdOrAlias = decodeMatrixId(match[1]);
-  const isRoomId = uri.startsWith('matrix:roomid/');
-
-  return {
-    roomIdOrAlias: roomIdOrAlias.startsWith(isRoomId ? '!' : '#')
-      ? roomIdOrAlias
-      : `${isRoomId ? '!' : '#'}${roomIdOrAlias}`,
-    viaServers: parseViaServers(match[2]),
-  };
+  const roomIdOrAlias = decodeRoomId(match[1], match[2]);
+  return roomIdOrAlias ? { roomIdOrAlias, viaServers: parseViaServers(match[3]) } : undefined;
 };
 
 export const parseMatrixUriRoomEvent = (uri: string): MatrixUriRoomEvent | undefined => {
   const match = uri.match(MATRIX_URI_ROOM_EVENT);
   if (!match) return undefined;
+  const roomIdOrAlias = decodeRoomId(match[1], match[2]);
+  const eventId = decodeMatrixId(match[3], '$');
+  return roomIdOrAlias && eventId
+    ? { roomIdOrAlias, eventId, viaServers: parseViaServers(match[4]) }
+    : undefined;
+};
 
-  const roomId = decodeMatrixId(match[1]);
-  const eventId = decodeMatrixId(match[2]);
-
-  return {
-    roomIdOrAlias: roomId.startsWith('!') ? roomId : `!${roomId}`,
-    eventId: eventId.startsWith('$') ? eventId : `$${eventId}`,
-    viaServers: parseViaServers(match[3]),
-  };
+export const parseMatrixUri = (
+  uri: string
+): { userId: string } | (MatrixUriRoom & { eventId?: string }) | undefined => {
+  const [target] = uri.split('#');
+  const path = target.replace(/^matrix:\/\/[^/]*\//i, 'matrix:');
+  const userId = parseMatrixUriUser(path);
+  return userId ? { userId } : parseMatrixUriRoomEvent(path) ?? parseMatrixUriRoom(path);
 };

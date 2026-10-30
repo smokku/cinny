@@ -39,8 +39,17 @@ import {
   _SEARCH_PATH,
   _SERVER_PATH,
   CREATE_PATH,
+  MATRIX_LINK_PATH,
 } from './paths';
-import { getExploreFeaturedPath, getInboxNotificationsPath, getSpaceLobbyPath } from './pathUtils';
+import { MatrixLink, MatrixLinkLaunchConsumer } from './client/MatrixLink';
+import {
+  getMatrixLaunchPath,
+  getOriginBaseUrl,
+  withOriginBaseUrl,
+  getExploreFeaturedPath,
+  getInboxNotificationsPath,
+  getSpaceLobbyPath,
+} from './pathUtils';
 import { ClientBindAtoms, ClientLayout, ClientRoot } from './client';
 import { Home, HomeRouteRoomProvider, HomeSearch } from './client/home';
 import { Direct, DirectCreate, DirectRouteRoomProvider } from './client/direct';
@@ -75,8 +84,23 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
   const { hashRouter } = clientConfig;
   const mobile = screenSize === ScreenSize.Mobile;
 
+  const launchPath = getMatrixLaunchPath(window.location.href);
+  if (launchPath) {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      withOriginBaseUrl(getOriginBaseUrl(hashRouter), launchPath)
+    );
+  }
   const routes = createRoutesFromElements(
-    <Route>
+    <Route
+      element={
+        <>
+          <MatrixLinkLaunchConsumer />
+          <Outlet />
+        </>
+      }
+    >
       <Route index element={<AccountSelector />} />
       <Route element={<AuthRoot />}>
         <Route path={LOGIN_PATH} element={<Login />} />
@@ -258,6 +282,7 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
             <Route path={_FEATURED_PATH} element={<FeaturedRooms />} />
             <Route path={_SERVER_PATH} element={<PublicRooms />} />
           </Route>
+          <Route path={MATRIX_LINK_PATH} element={<MatrixLink />} />
           <Route path={CREATE_PATH} element={<Create />} />
           <Route
             path={INBOX_PATH}
