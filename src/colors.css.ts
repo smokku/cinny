@@ -1,5 +1,5 @@
-import { createTheme } from '@vanilla-extract/css';
-import { color } from 'folds';
+import { assignVars, createTheme, createVar, style } from '@vanilla-extract/css';
+import { color, lightTheme as foldsLightTheme } from 'folds';
 
 export const silverTheme = createTheme(color, {
   Background: {
@@ -195,7 +195,76 @@ const darkThemeData = {
   },
 };
 
-export const darkTheme = createTheme(color, darkThemeData);
+const baseDarkTheme = createTheme(color, darkThemeData);
+const accent = createVar();
+const accentText = createVar();
+
+function systemPaletteVars(supportsMix: boolean) {
+  const tint = (base: string, ink: string, percent: number) =>
+    supportsMix ? `color-mix(in srgb, ${base}, ${ink} ${percent}%)` : base;
+
+  const surface = (base: string, ink: string, border: string) => ({
+    Container: base,
+    ContainerHover: tint(base, ink, 6),
+    ContainerActive: tint(base, ink, 12),
+    ContainerLine: border,
+    OnContainer: ink,
+  });
+
+  const button = (base: string, ink: string) => ({
+    Main: base,
+    MainHover: tint(base, ink, 6),
+    MainActive: tint(base, ink, 12),
+    MainLine: tint(base, ink, 18),
+    OnMain: ink,
+  });
+
+  const divider = supportsMix ? tint('Canvas', 'CanvasText', 20) : 'ButtonBorder';
+  return {
+    ...assignVars(
+      color.Background,
+      surface(tint('Canvas', 'CanvasText', 5), 'CanvasText', divider)
+    ),
+    ...assignVars(color.Surface, surface('Canvas', 'CanvasText', divider)),
+    ...assignVars(
+      color.SurfaceVariant,
+      surface(tint('Canvas', 'CanvasText', 9), 'CanvasText', divider)
+    ),
+    ...assignVars(color.Primary, {
+      ...button(accent, accentText),
+      ...surface(tint('Canvas', accent, 15), 'CanvasText', accent),
+    }),
+    ...assignVars(color.Secondary, {
+      ...button('ButtonText', 'ButtonFace'),
+      ...surface('ButtonFace', 'ButtonText', 'ButtonBorder'),
+    }),
+  };
+}
+
+const systemPalette = style({
+  vars: {
+    ...systemPaletteVars(false),
+    [color.Other.FocusRing]: 'Highlight',
+    '--tc-link': 'LinkText',
+    [accent]: 'Highlight',
+    [accentText]: 'HighlightText',
+  },
+  '@supports': {
+    '(color: AccentColor) and (color: AccentColorText)': {
+      vars: { [accent]: 'AccentColor', [accentText]: 'AccentColorText' },
+    },
+    '(color: color-mix(in srgb, Canvas, CanvasText))': {
+      vars: systemPaletteVars(true),
+    },
+  },
+  '::selection': {
+    backgroundColor: 'Highlight',
+    color: 'HighlightText',
+  },
+});
+
+export const lightTheme = style([foldsLightTheme, systemPalette, { colorScheme: 'light' }]);
+export const darkTheme = style([baseDarkTheme, systemPalette, { colorScheme: 'dark' }]);
 
 export const butterTheme = createTheme(color, {
   ...darkThemeData,

@@ -3,6 +3,7 @@ import { configClass, varsClass } from 'folds';
 import {
   DarkTheme,
   LightTheme,
+  Theme,
   ThemeContextProvider,
   ThemeKind,
   useActiveTheme,
@@ -11,18 +12,16 @@ import {
 import { useSetting } from '../state/hooks/settings';
 import { settingsAtom } from '../state/settings';
 
+function applyTheme(theme: Theme) {
+  document.documentElement.style.colorScheme = theme.kind;
+  document.body.className = [configClass, varsClass, ...theme.classNames].join(' ');
+}
+
 export function UnAuthRouteThemeManager() {
   const systemThemeKind = useSystemThemeKind();
 
   useEffect(() => {
-    document.body.className = '';
-    document.body.classList.add(configClass, varsClass);
-    if (systemThemeKind === ThemeKind.Dark) {
-      document.body.classList.add(...DarkTheme.classNames);
-    }
-    if (systemThemeKind === ThemeKind.Light) {
-      document.body.classList.add(...LightTheme.classNames);
-    }
+    applyTheme(systemThemeKind === ThemeKind.Dark ? DarkTheme : LightTheme);
   }, [systemThemeKind]);
 
   return null;
@@ -33,10 +32,7 @@ export function AuthRouteThemeManager({ children }: { children: ReactNode }) {
   const [monochromeMode] = useSetting(settingsAtom, 'monochromeMode');
 
   useEffect(() => {
-    document.body.className = '';
-    document.body.classList.add(configClass, varsClass);
-
-    document.body.classList.add(...activeTheme.classNames);
+    applyTheme(activeTheme);
 
     if (monochromeMode) {
       document.body.style.filter = 'grayscale(1)';

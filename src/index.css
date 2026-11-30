@@ -22,10 +22,12 @@
   --font-secondary: 'InterVariable', var(--font-emoji), sans-serif;
 }
 
-.dark-theme,
 .butter-theme {
   --tc-link: hsl(213deg 100% 80%);
+}
 
+.dark-theme,
+.butter-theme {
   --mx-uc-1: hsl(208, 100%, 75%);
   --mx-uc-2: hsl(301, 100%, 80%);
   --mx-uc-3: hsl(163, 100%, 70%);
