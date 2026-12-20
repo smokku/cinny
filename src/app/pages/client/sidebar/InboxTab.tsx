@@ -29,6 +29,8 @@ import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { useNavToActivePathAtom } from '../../../state/hooks/navToActivePath';
 import { useObservableValue } from '../../../hooks/useObservableValue';
 import { useClient } from '../../../hooks/useClient';
+import { getRoomTotalNotifications } from '../../../state/hooks/roomNotifications';
+import { roomToNotificationsAtom } from '../../../state/room/roomToNotifications';
 
 export function InboxTab() {
   const ct = useClient();
@@ -40,15 +42,31 @@ export function InboxTab() {
   const inviteCount = allInvites.length;
   const joinedRooms = useObservableValue(ct.rooms.join);
   const notifications = useObservableValue(ct.notifications);
-  const roomHighlights = useMemo(() => {
-    const joined = new Set(joinedRooms);
-    let highlights = 0;
-    notifications.forEach(({ id, unread }) => {
-      if (joined.has(id)) highlights += unread.highlight_count ?? 0;
+  const roomToNotifications = useAtomValue(roomToNotificationsAtom);
+  const directRooms = useObservableValue(ct.directRooms);
+  const summaries = useObservableValue(ct.roomToSummary);
+  const spaces = useObservableValue(ct.spaceRooms);
+  const inboxNotifications = useMemo(() => {
+    const highlights = new Map(notifications.map(({ id, unread }) => [id, unread.highlight_count]));
+    let count = 0;
+    let highlight = false;
+    joinedRooms.forEach((roomId) => {
+      const isDirect =
+        !spaces.has(roomId) &&
+        (directRooms.has(roomId) || summaries.get(roomId)?.['m.joined_member_count'] === 2);
+      if (isDirect) {
+        const total = getRoomTotalNotifications(roomToNotifications.get(roomId));
+        count += total.count;
+        highlight ||= total.highlight;
+      } else {
+        const roomHighlights = highlights.get(roomId) ?? 0;
+        count += roomHighlights;
+        highlight ||= roomHighlights > 0;
+      }
     });
-    return highlights;
-  }, [joinedRooms, notifications]);
-  const highlightCount = inviteCount + roomHighlights;
+    return { count, highlight };
+  }, [joinedRooms, notifications, directRooms, summaries, spaces, roomToNotifications]);
+  const badgeCount = inviteCount + inboxNotifications.count;
 
   const handleInboxClick = () => {
     if (screenSize === ScreenSize.Mobile) {
@@ -74,9 +92,12 @@ export function InboxTab() {
           </SidebarAvatar>
         )}
       </SidebarItemTooltip>
-      {highlightCount > 0 && (
+      {badgeCount > 0 && (
         <SidebarItemBadge hasCount>
-          <UnreadBadge highlight count={highlightCount} />
+          <UnreadBadge
+            highlight={inboxNotifications.highlight || inviteCount > 0}
+            count={badgeCount}
+          />
         </SidebarItemBadge>
       )}
     </SidebarItem>
