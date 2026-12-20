@@ -33,10 +33,25 @@ const PresenceToColor: Record<Presence, MainColor> = {
 type PresenceBadgeProps = {
   presence: Presence;
   size?: '200' | '300' | '400' | '500';
+  noTooltip?: boolean;
 };
-export function PresenceBadge({ presence, size }: PresenceBadgeProps) {
+export function PresenceBadge({ presence, size, noTooltip }: PresenceBadgeProps) {
   const label = usePresenceLabel();
   const badgeLabelId = useId();
+
+  const badge = (
+    <Badge
+      aria-labelledby={noTooltip ? undefined : badgeLabelId}
+      size={size}
+      variant={PresenceToColor[presence]}
+      fill={presence === 'offline' ? 'Soft' : 'Solid'}
+      radii="Pill"
+    />
+  );
+
+  if (noTooltip) {
+    return badge;
+  }
 
   return (
     <TooltipProvider
@@ -52,16 +67,7 @@ export function PresenceBadge({ presence, size }: PresenceBadgeProps) {
         </Tooltip>
       }
     >
-      {(triggerRef) => (
-        <Badge
-          aria-labelledby={badgeLabelId}
-          ref={triggerRef}
-          size={size}
-          variant={PresenceToColor[presence]}
-          fill={presence === 'offline' ? 'Soft' : 'Solid'}
-          radii="Pill"
-        />
-      )}
+      {(triggerRef) => React.cloneElement(badge, { ref: triggerRef })}
     </TooltipProvider>
   );
 }

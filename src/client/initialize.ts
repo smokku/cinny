@@ -115,7 +115,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
 
   const getTxnId: GetTxnId = getTxnIdFunc();
 
-  const [syncObservable, sync] = createSync(requestAuthJSON);
+  const [syncObservable, sync, setSyncPresence] = createSync(requestAuthJSON);
   const [syncController, onWriteComplete, onSyncToken] = createSyncController(
     syncObservable,
     sync,
@@ -195,6 +195,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     sync: {
       observable: syncObservable,
       controller: syncController,
+      setSyncPresence,
     },
     firstSync,
     requestAuthJSON,
