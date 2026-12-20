@@ -249,9 +249,8 @@ export const useJoinedHierarchyItems = (
           .filter((item) => {
             if (item.roomId === selectedRoomId) return true;
             const notification = roomToNotifications.get(item.roomId);
-            if (!notification) return false;
             const total = getRoomTotalNotifications(notification);
-            return total.count > 0 || unreadRooms.has(item.roomId);
+            return total.hasUnread || unreadRooms.has(item.roomId);
           })
           .sort((h1, h2) =>
             factoryRoomIdByActivity(activityTsScope(ct, roomToLatestEvent))(h1.roomId, h2.roomId)

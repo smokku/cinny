@@ -345,8 +345,7 @@ export function Search({ requestClose }: SearchProps) {
                       const unread = unreadRooms.has(roomId);
                       const n = roomToNotifications.get(roomId);
                       const notifications = n && getRoomTotalNotifications(n);
-                      const unreadOrNotification =
-                        (notifications && notifications.count > 0) || unread;
+                      const unreadOrNotification = notifications?.hasUnread || unread;
 
                       const avatarMxc = getRoomAvatar(roomId);
                       const roomName: string = getRoomName(roomId) ?? 'Unknown';

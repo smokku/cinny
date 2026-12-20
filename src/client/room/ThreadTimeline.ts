@@ -24,7 +24,7 @@ import {
   printMatrixError,
 } from 'neurone/lib/matrix-request';
 import { JumpTarget, TimelineView } from './TimelineView';
-import { MessageRange, MessageBatch } from './messages';
+import { MessageRange, MessageBatch, Messages } from './messages';
 import { TimelineBatchManager } from './TimelineBatchManager';
 import { RelationsProcessor } from './relations';
 import { ThreadMeta } from './ThreadMeta';
@@ -63,6 +63,9 @@ export class ThreadTimeline implements TimelineView, Disposable {
 
   public readonly batch: ObservableValue<MessageBatch>;
 
+  // Room summaries follow live replies even when the displayed batch is historical.
+  public readonly liveMessages = new ObservableValue(new Messages([]), this.publishKey);
+
   private readonly batchManager: TimelineBatchManager;
 
   public readonly range: MessageRange;
@@ -100,8 +103,23 @@ export class ThreadTimeline implements TimelineView, Disposable {
     this.onSync = new Observable(publishKey);
     this.utils = new TimelineUtils(roomId, request);
 
+    let previousLiveBatch: Messages | undefined;
     this.disposer.collect(
+      this.liveMessages,
       this.batch,
+      this.batch.subscribe(({ next, messages }) => {
+        if (!next.end || !messages.events.length) {
+          previousLiveBatch = undefined;
+          return;
+        }
+        const previous = this.liveMessages.read;
+        const liveMessages =
+          !previous.events.length || previous === previousLiveBatch
+            ? messages
+            : previous.mergeFork(messages.events);
+        previousLiveBatch = messages;
+        this.liveMessages.publish(this.publishKey, liveMessages);
+      }),
       this.range,
       this.meta,
       this.onSync,
@@ -174,6 +192,9 @@ export class ThreadTimeline implements TimelineView, Disposable {
 
     // NOTE: relations are already picked & filtered in main timeline.
     this.batchManager.handleSync(events, limited, prevToken);
+    if (!this.batch.read.next.end && events.length > 0) {
+      this.liveMessages.publish(this.publishKey, this.liveMessages.read.mergeFork(events));
+    }
     if (limited) {
       this.refreshThreadMeta();
     } else {

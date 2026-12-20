@@ -132,7 +132,7 @@ const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(({ requestClose }, 
   const notifications = useRoomsTotalNotifications(roomToNotifications);
   const unreadRooms = useRoomsUnread(allChild, unreadRoomsAtom);
 
-  const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+  const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
   const markAsRead = useMarkMultipleRoomsAsRead(allChild, roomToNotifications, unreadRooms);
 
@@ -533,7 +533,7 @@ export function Space() {
               }
 
               const n = roomToNotifications.get(roomId);
-              const notifications = n && getRoomTotalNotifications(n, true);
+              const notifications = n && getRoomTotalNotifications(n);
               const threadNotifications = n?.threads;
               const timeline = roomToTimeline.get(roomId);
 

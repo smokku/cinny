@@ -109,6 +109,7 @@ export enum RoomType {
 
 export enum ThreadId {
   Main = 'main',
+  Unthreaded = 'unthreaded',
 }
 
 export type JoinRule =

@@ -53,7 +53,7 @@ import { RoomNotificationModeSwitcher } from '../../components/RoomNotificationS
 import { useRoomCreators } from '../../hooks/useRoomCreators';
 import { getRoomPermissionsAPI, useRoomPermissions } from '../../hooks/useRoomPermissions';
 import { InviteUserPrompt } from '../../components/invite-user-prompt';
-import { JoinRule, StateEvent } from '../../../types/matrix/room';
+import { ThreadId, JoinRule, StateEvent } from '../../../types/matrix/room';
 import { useClient } from '../../hooks/useClient';
 import { mxcToHttp } from '../../../client/mxcToHttp';
 import { TotalNotifications } from '../../state/hooks/roomNotifications';
@@ -87,8 +87,8 @@ const RoomNavItemMenu = forwardRef<HTMLDivElement, RoomNavItemMenuProps>(
     const canInvite = permissions.action('invite', userId);
     const openRoomSettings = useOpenRoomSettings();
     const spaceId = useSpaceOptionally();
-    const markAsRead = useMarkAsRead(roomId);
-    const unreadOrNotification = (notifications && notifications.count > 0) || unread;
+    const markAsRead = useMarkAsRead(roomId, ThreadId.Unthreaded);
+    const unreadOrNotification = notifications?.hasUnread || unread;
 
     const [invitePrompt, setInvitePrompt] = useState(false);
 
@@ -296,7 +296,7 @@ export function RoomNavItem({
   };
 
   const optionsVisible = hover || !!menuAnchor;
-  const unreadOrNotification = (notifications && notifications.count > 0) || unread;
+  const unreadOrNotification = notifications?.hasUnread || unread;
   const callSession = useCallSession(roomId);
   const callMembers = useCallMembers(callSession);
   const startCall = useCallStart();

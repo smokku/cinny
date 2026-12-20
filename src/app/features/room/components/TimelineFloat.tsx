@@ -46,7 +46,7 @@ export function UnreadControls({ visible, onJumpToUnread, onMarkAsRead }: Unread
   const readReceipt = useUserReadReceipt();
 
   const latestEvent = useScopedObservableValue(
-    ct.roomToLatestEvent,
+    ct.roomToLatestMainEvent,
     useCallback((roomToLatestEvent) => roomToLatestEvent.get(roomId), [roomId])
   );
   const notificationCount = useScopedObservableValue(

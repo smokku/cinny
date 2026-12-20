@@ -359,6 +359,17 @@ export class Timeline implements TimelineView, Disposable {
     return this.batch.read.messages.get(eventId);
   }
 
+  public findEventInRoom(eventId: string): MessageEventWithoutRoomId | undefined {
+    const event = this.findEvent(eventId) ?? this.threads.read.get(eventId)?.meta.read?.rootEvent;
+    if (event) return event;
+
+    return Array.from(this.threads.read.values()).reduce<MessageEventWithoutRoomId | undefined>(
+      (found, thread) =>
+        found ?? thread.findEvent(eventId) ?? thread.liveMessages.read.get(eventId),
+      undefined
+    );
+  }
+
   public findIndex(eventId: string): number {
     return this.batch.read.messages.getIndex(eventId);
   }

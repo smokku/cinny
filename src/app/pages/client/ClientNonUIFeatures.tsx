@@ -51,7 +51,7 @@ function FaviconUpdater() {
   const roomToNotifications = useAtomValue(roomToNotificationsAtom);
 
   const notificaitonCount = useMemo(() => {
-    const total = getRoomsTotalNotifications(roomToNotifications);
+    const total = getRoomsTotalNotifications(roomToNotifications, true);
     return total;
   }, [roomToNotifications]);
 
@@ -128,7 +128,7 @@ function MessageNotifications() {
   const roomToNotifications = useAtomValue(roomToNotificationsAtom);
 
   const notifications = useMemo(
-    () => getRoomsTotalNotifications(roomToNotifications),
+    () => getRoomsTotalNotifications(roomToNotifications, true),
     [roomToNotifications]
   );
 

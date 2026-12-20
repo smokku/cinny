@@ -9,7 +9,7 @@ Please see LICENSE file in root of repository for full details.
 
 import { useCallback } from 'react';
 import { useClient } from './useClient';
-import { getReadReceiptId, getUnreadThreadNotificationId } from '../../client/storage/collections';
+import { getReadReceiptId } from '../../client/storage/collections';
 import { ThreadId } from '../../types/matrix/room';
 import { ReadMarker } from '../../client/ReadMarker';
 import { useSetting, useSettings } from '../state/hooks/settings';
@@ -18,73 +18,65 @@ import { RoomToNotifications } from '../state/room/roomToNotifications';
 import { getTotalCount } from '../state/hooks/roomNotifications';
 
 const getLatestTimelineEvent = (ct: ClientContext, roomId: string, threadId?: string) => {
-  if (!threadId) return ct.roomToLatestEvent.read.get(roomId);
+  if (!threadId) return ct.roomToLatestMainEvent.read.get(roomId);
 
   const threadTimeline = ct.roomToTimeline.read.get(roomId)?.threads.read.get(threadId);
   const batch = threadTimeline?.batch.read;
-  if (!batch) return undefined;
-  if (batch.next.token) {
-    // not latest event;
-    return undefined;
-  }
-  const { events } = batch.messages;
-  return events[events.length - 1];
+  if (!batch?.next.end) return undefined;
+  const lastReply = batch.messages.events.at(-1);
+  return lastReply?.event_id === threadId ? undefined : lastReply;
 };
 
-export const useMarkAsRead = (roomId: string, threadId?: string) => {
+// A room-wide receipt covers the main timeline and all threads.
+const markScopeAsRead = async (
+  ct: ClientContext,
+  roomId: string,
+  privateReceipt: boolean,
+  threadId?: string
+) => {
+  if (ct.firstSync.read) return;
+  const roomWide = threadId === ThreadId.Unthreaded;
+  const latest = roomWide ? undefined : getLatestTimelineEvent(ct, roomId, threadId);
+  const main =
+    !threadId || roomWide ? ct.notifications.read.find((n) => n.id === roomId) : undefined;
+  const threads = threadId
+    ? ct.threadNotifications.read.filter(
+        (n) => n.roomId === roomId && (roomWide || n.threadId === threadId)
+      )
+    : [];
+  const receiptId = getReadReceiptId(roomId, ct.session.userId, threadId ?? ThreadId.Main);
+  const receipt = ct.userReadReceipt.read.find((r) => r.id === receiptId);
+  if (
+    !getTotalCount(main?.unread ?? {}) &&
+    !threads.some((n) => getTotalCount(n.unread)) &&
+    receipt &&
+    latest &&
+    !ReadMarker.hasUnread(receipt, latest, ct.session.userId)
+  )
+    return;
+  const marked = await ct.readMarker.markAsRead(
+    roomId,
+    privateReceipt ? 'm.read.private' : 'm.read',
+    latest?.event_id,
+    threadId,
+    latest?.origin_server_ts
+  );
+  if (!marked) return;
+  // Sync may have replaced a counter while the receipt was in flight.
+  if (main && ct.notifications.read.includes(main))
+    await ct.storage.unreadNotifications.write.delete(roomId);
+  const cleared = threads.filter((n) => ct.threadNotifications.read.includes(n)).map((n) => n.id);
+  if (cleared.length) await ct.storage.unreadThreadNotifications.write.deleteMultiple(cleared);
+};
+
+export const useMarkAsRead = (roomId: string, scope?: string) => {
+  const threadId = scope === ThreadId.Main ? undefined : scope;
   const ct = useClient();
   const { hideActivity } = useSettings();
-
-  const clearNotificationCount = useCallback(async () => {
-    if (threadId) {
-      await ct.storage.unreadThreadNotifications.write.delete(
-        getUnreadThreadNotificationId(roomId, threadId)
-      );
-    } else {
-      await ct.storage.unreadNotifications.write.delete(roomId);
-    }
-  }, [ct, roomId, threadId]);
-
-  const markAsRead = useCallback(async () => {
-    // do not mark as read until first sync is complete
-    // and we have latest read markers.
-    if (ct.firstSync.read) return;
-
-    const latestEvent = getLatestTimelineEvent(ct, roomId, threadId);
-    const notification = threadId
-      ? ct.threadNotifications.read.find(
-          (n) => n.id === getUnreadThreadNotificationId(roomId, threadId)
-        )
-      : ct.notifications.read.find((n) => n.id === roomId);
-
-    const count = notification?.unread.notification_count ?? 0;
-
-    if (count > 0) {
-      await clearNotificationCount();
-      await ct.readMarker.markAsRead(
-        roomId,
-        hideActivity ? 'm.read.private' : 'm.read',
-        latestEvent?.event_id,
-        threadId
-      );
-    }
-
-    const receiptId = getReadReceiptId(roomId, ct.session.userId, threadId ?? ThreadId.Main);
-    const receipt = ct.userReadReceipt.read.find((r) => r.id === receiptId);
-
-    if (receipt && latestEvent && !ReadMarker.hasUnread(receipt, latestEvent, ct.session.userId)) {
-      return;
-    }
-
-    await ct.readMarker.markAsRead(
-      roomId,
-      hideActivity ? 'm.read.private' : 'm.read',
-      latestEvent?.event_id,
-      threadId
-    );
-  }, [ct, roomId, threadId, clearNotificationCount, hideActivity]);
-
-  return markAsRead;
+  return useCallback(
+    () => markScopeAsRead(ct, roomId, hideActivity, threadId),
+    [ct, roomId, hideActivity, threadId]
+  );
 };
 
 export const useMarkMultipleRoomsAsRead = (
@@ -98,35 +90,8 @@ export const useMarkMultipleRoomsAsRead = (
   const markAsRead = useCallback(() => {
     rooms.forEach((roomId) => {
       const n = roomToNotifications.get(roomId);
-      if (n) {
-        Array.from(n?.threads.entries()).forEach(([tId, tN]) => {
-          if (getTotalCount(tN) > 0) {
-            const latestEvent = getLatestTimelineEvent(ct, roomId, tId);
-            ct.readMarker.markAsRead(
-              roomId,
-              hideActivity ? 'm.read.private' : 'm.read',
-              latestEvent?.event_id,
-              tId
-            );
-          }
-        });
-        if (getTotalCount(n) > 0) {
-          const latestEvent = getLatestTimelineEvent(ct, roomId);
-          ct.readMarker.markAsRead(
-            roomId,
-            hideActivity ? 'm.read.private' : 'm.read',
-            latestEvent?.event_id
-          );
-        }
-        return;
-      }
-      if (unreadRooms.has(roomId)) {
-        const latestEvent = getLatestTimelineEvent(ct, roomId);
-        ct.readMarker.markAsRead(
-          roomId,
-          hideActivity ? 'm.read.private' : 'm.read',
-          latestEvent?.event_id
-        );
+      if (unreadRooms.has(roomId) || (n && (getTotalCount(n) > 0 || n.threads.size > 0))) {
+        markScopeAsRead(ct, roomId, hideActivity, ThreadId.Unthreaded).catch(console.error);
       }
     });
   }, [ct, rooms, roomToNotifications, unreadRooms, hideActivity]);

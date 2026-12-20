@@ -14,6 +14,7 @@ import {
   PresenceEvent,
   Receipt,
   ReceiptType,
+  ReceiptEphemeralEvent,
   StatusContent,
 } from 'neurone/lib/api/types';
 import * as joinRoomUtil from 'neurone/lib/utils/sync/v3/join';
@@ -50,9 +51,10 @@ import {
   UnreadNotificationsObject,
   UnreadThreadNotificationsObject,
 } from '../storage/collections';
-import { ThreadId } from '../../types/matrix/room';
+import { MessageEvent, ThreadId } from '../../types/matrix/room';
 import { getLatestEventSyncFilter } from '../filter';
-import { replacement } from '../room/relations';
+import { getThreadId } from '../../app/utils/room';
+import { getRedactedEventId, redacted, replacement } from '../room/relations';
 
 export const writeAccountData = async (
   ct: ClientContext,
@@ -230,7 +232,7 @@ export const writeJoinRoomLatestEvent = async (
   ct: ClientContext,
   joinRooms: string[],
   join: Record<string, JoinRoom>,
-  fromRegularSync?: boolean
+  activityOnly = false
 ): Promise<void> => {
   const roomLatestEventObjects: JoinRoomLatestEventObject[] = [];
 
@@ -242,19 +244,34 @@ export const writeJoinRoomLatestEvent = async (
     const { events } = joinRoom.timeline ?? {};
     if (!events) return;
 
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const event = events[i];
-      const allow = fromRegularSync
-        ? supportedTypes.includes(event.type) && !replacement(event)
-        : supportedTypes.includes(event.type);
-
-      if (allow) {
-        roomLatestEventObjects.push({
-          id: roomId,
-          event,
-        });
-        break;
+    const previous = ct.roomToLatestEvent.read.get(roomId);
+    const previousMain = ct.roomToLatestMainEvent.read.get(roomId);
+    const marker = joinRoomUtil.roomAccountData(joinRoom).find((ev) => ev.type === 'm.fully_read');
+    const fullyReadId = ObjectReader.string(marker?.content, 'event_id');
+    let latest = previous;
+    let main = previousMain;
+    const redactions = new Set(
+      events.filter((ev) => ev.type === MessageEvent.RoomRedaction).map(getRedactedEventId)
+    );
+    if (main && redactions.has(main.event_id)) main = undefined;
+    events.forEach((event) => {
+      const notify =
+        supportedTypes.includes(event.type) &&
+        !replacement(event) &&
+        !redacted(event) &&
+        !redactions.has(event.event_id);
+      if (notify) latest = event;
+      // The activity-only filter can omit read boundaries such as our own join.
+      if (activityOnly) return;
+      if (event.event_id === fullyReadId) {
+        main = undefined;
+      } else if (!getThreadId(event)) {
+        if (notify) main = event;
+        else if (event.sender === ct.session.userId) main = undefined;
       }
+    });
+    if (latest && (latest !== previous || main !== previousMain)) {
+      roomLatestEventObjects.push({ id: roomId, event: latest, latestMain: main ?? null });
     }
   });
 
@@ -265,11 +282,13 @@ export const writeReadReceipt = async (
   joinRooms: string[],
   join: Record<string, JoinRoom>
 ): Promise<void> => {
+  const ownReceipts = new Map(ct.userReadReceipt.read.map((receipt) => [receipt.id, receipt]));
   const readReceiptObjects: ReadReceiptObject[] = joinRooms.flatMap((roomId) => {
     const joinRoom = join[roomId];
-    const event = joinRoomUtil.roomReceiptEphemeral(joinRoomUtil.roomEphemeral(joinRoom));
-
-    if (!event) return [];
+    const events = joinRoomUtil
+      .roomEphemeral(joinRoom)
+      .filter((ev): ev is ReceiptEphemeralEvent => ev.type === 'm.receipt');
+    if (!events.length) return [];
 
     type LatestReceipt = {
       eventId: string;
@@ -287,7 +306,16 @@ export const writeReadReceipt = async (
       receiptType: ReceiptType,
       receipt: Receipt
     ) => {
+      // Keep the last unthreaded boundary even after a later main-only receipt.
+      if (!receipt.thread_id && userId === ct.session.userId) {
+        collectLatestReceipt(eventId, userId, receiptType, {
+          ...receipt,
+          thread_id: ThreadId.Unthreaded,
+        });
+      }
       const threadId = receipt.thread_id ?? ThreadId.Main;
+      const previous = ownReceipts.get(getReadReceiptId(roomId, userId, threadId));
+      if (previous && previous.ts > (receipt.ts ?? 0)) return;
       const key = `${userId}:${threadId}`;
       const existing = latestReceipts.get(key);
 
@@ -304,38 +332,39 @@ export const writeReadReceipt = async (
       }
     };
 
-    Object.keys(event.content).forEach((eventId) => {
-      const receiptContent = event.content[eventId];
-
-      // Collect public receipts.
-      const userToPublic = receiptContent['m.read'];
-
-      if (userToPublic) {
-        Object.keys(userToPublic).forEach((userId) => {
-          collectLatestReceipt(eventId, userId, 'm.read', userToPublic[userId]);
+    events.forEach((event) => {
+      Object.entries(event.content).forEach(([eventId, receiptContent]) => {
+        (['m.read', 'm.read.private'] as const).forEach((type) => {
+          Object.entries(receiptContent[type] ?? {}).forEach(([userId, receipt]) => {
+            collectLatestReceipt(eventId, userId, type, receipt);
+          });
         });
-      }
-
-      // Collect private receipts.
-      const userToPrivate = receiptContent['m.read.private'];
-
-      if (userToPrivate) {
-        Object.keys(userToPrivate).forEach((userId) => {
-          collectLatestReceipt(eventId, userId, 'm.read.private', userToPrivate[userId]);
-        });
-      }
+      });
     });
 
+    const eventTimes = new Map(
+      joinRoom.timeline?.events?.map((e) => [e.event_id, e.origin_server_ts])
+    );
     return Array.from(latestReceipts.values()).map(({ eventId, userId, receiptType, receipt }) => {
       const threadId = receipt.thread_id ?? ThreadId.Main;
+      const id = getReadReceiptId(roomId, userId, threadId);
+      const previous = ownReceipts.get(id);
+      // A receipt can be sent long after its target. Keep the two times distinct.
+      const eventTs =
+        userId === ct.session.userId
+          ? eventTimes.get(eventId) ??
+            (previous?.eventId === eventId ? previous.eventTs : undefined) ??
+            ct.roomToTimeline.read.get(roomId)?.findEventInRoom(eventId)?.origin_server_ts
+          : undefined;
 
       return {
-        id: getReadReceiptId(roomId, userId, threadId),
+        id,
         roomId,
         userId,
         type: receiptType,
         eventId,
         ts: receipt.ts ?? 0,
+        eventTs,
         threadId,
       };
     });
@@ -352,7 +381,6 @@ export const writeUnreadNotifications = async (
   const existing = await ct.storage.unreadNotifications.read.getMultiple(joinRooms);
 
   const unreadNotificationsObjects: UnreadNotificationsObject[] = [];
-  const roomsToDelete: string[] = [];
 
   joinRooms.forEach((roomId, index) => {
     const joinRoom = join[roomId];
@@ -360,9 +388,7 @@ export const writeUnreadNotifications = async (
     const unread = joinRoomUtil.roomUnreadNotifications(joinRoom);
 
     if (!unread) {
-      if (existingUnread) {
-        roomsToDelete.push(roomId);
-      }
+      // Incremental sync can omit an unchanged room counter.
       return;
     }
 
@@ -378,10 +404,6 @@ export const writeUnreadNotifications = async (
       unread,
     });
   });
-
-  if (roomsToDelete.length > 0) {
-    await ct.storage.unreadNotifications.write.deleteMultiple(roomsToDelete);
-  }
 
   if (unreadNotificationsObjects.length > 0) {
     await ct.storage.unreadNotifications.write.putMultiple(unreadNotificationsObjects);

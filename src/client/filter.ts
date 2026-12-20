@@ -58,6 +58,7 @@ export const getLatestEventSyncFilter = (): Filter => {
       timeline: {
         types: [MessageEvent.RoomMessage, MessageEvent.RoomMessageEncrypted, MessageEvent.Sticker],
         limit: 1,
+        unread_thread_notifications: true,
       },
     },
   };

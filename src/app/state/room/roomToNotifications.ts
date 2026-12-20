@@ -13,9 +13,12 @@ import { UnreadNotificationCounts } from 'neurone/lib/api/types';
 import { useRoomsNotificationPreferencesContext } from '../../hooks/useRoomsNotificationPreferences';
 import { ClientContext } from '../../../client/context';
 import { useObservableValue, useObservableValueListener } from '../../hooks/useObservableValue';
+import { useLocalThreadUnread } from './useLocalThreadUnread';
+
+export type ThreadNotification = UnreadNotificationCounts & { local?: true };
 
 export type Notifications = UnreadNotificationCounts & {
-  threads: Map<string, UnreadNotificationCounts>;
+  threads: Map<string, ThreadNotification>;
 };
 export type RoomToNotifications = Map<string, Notifications>;
 
@@ -29,19 +32,35 @@ export const useBindRoomToNotificationsAtom = (
   const roomsNotificationPreferences = useRoomsNotificationPreferencesContext();
   const notifications = useObservableValue(ct.notifications);
   const threadNotifications = useObservableValue(ct.threadNotifications);
+  const localUnread = useLocalThreadUnread(ct);
   const spaceRooms = useObservableValue(ct.spaceRooms);
 
   const processNotifications = useCallback(() => {
-    const { mute } = roomsNotificationPreferences;
+    const { mute, specialMessages } = roomsNotificationPreferences;
+    const roomToThreadsNotifications = new Map<string, Map<string, ThreadNotification>>();
+    const putThread = (roomId: string, threadId: string, unread: ThreadNotification) => {
+      if (spaceRooms.has(roomId) || mute.has(roomId)) return;
+      const threads =
+        roomToThreadsNotifications.get(roomId) ?? new Map<string, ThreadNotification>();
+      threads.set(threadId, unread);
+      roomToThreadsNotifications.set(roomId, threads);
+    };
 
-    const roomToThreadsNotifications = new Map<string, Map<string, UnreadNotificationCounts>>();
-    threadNotifications.forEach((item) => {
-      if (spaceRooms.has(item.roomId) || mute.has(item.roomId)) return;
-
-      const tn: Map<string, UnreadNotificationCounts> =
-        roomToThreadsNotifications.get(item.roomId) ?? new Map();
-      tn.set(item.threadId, item.unread);
-      roomToThreadsNotifications.set(item.roomId, tn);
+    // A locally unread thread contributes a dot. Older servers may also need a count estimate.
+    localUnread.forEach((highlight, thread) => {
+      putThread(thread.roomId, thread.threadId, {
+        notification_count: highlight,
+        highlight_count: highlight,
+        local: true,
+      });
+    });
+    threadNotifications.forEach(({ roomId, threadId, unread }) => {
+      if (unread.notification_count || unread.highlight_count) {
+        putThread(roomId, threadId, unread);
+      } else if (roomToThreadsNotifications.get(roomId)?.has(threadId)) {
+        // A synced zero clears the local estimate, but the read receipt still warrants a dot.
+        putThread(roomId, threadId, { ...unread, local: true });
+      }
     });
 
     const roomToNotifications: RoomToNotifications = new Map();
@@ -55,6 +74,13 @@ export const useBindRoomToNotificationsAtom = (
     });
 
     roomToThreadsNotifications.forEach((tn, roomId) => {
+      // Apply the preference after server counts have replaced local estimates.
+      if (specialMessages.has(roomId)) {
+        tn.forEach((unread, id) => {
+          if (!unread.highlight_count) tn.delete(id);
+        });
+      }
+      if (!tn.size) return;
       const n = roomToNotifications.get(roomId) ?? { threads: new Map() };
       n.threads = tn;
       roomToNotifications.set(roomId, n);
@@ -64,6 +90,7 @@ export const useBindRoomToNotificationsAtom = (
   }, [
     notifications,
     threadNotifications,
+    localUnread,
     setNotificationAtom,
     roomsNotificationPreferences,
     spaceRooms,

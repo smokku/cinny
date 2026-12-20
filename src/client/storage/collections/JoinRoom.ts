@@ -212,6 +212,7 @@ export type JoinRoomLatestEventObject = Entry<
   never,
   {
     id: string;
+    latestMain?: MessageEventWithoutRoomId | null;
     event: MessageEventWithoutRoomId;
   }
 >;

@@ -24,6 +24,7 @@ import { useClient } from '../../hooks/useClient';
 import { NavItemContent } from '../../components/nav/styles.css';
 import { RenderInlineContent } from '../../components/RenderInlineContent';
 import { rContent, rUnsigned } from '../../../client/reader';
+import { getTotalCount } from '../../state/hooks/roomNotifications';
 import { getLatestEditEvent } from '../../utils/room';
 import { RedactedContent } from '../../components/message';
 import { useInlinePreviewOptions } from '../../hooks/useMessageParserOptions';
@@ -105,7 +106,7 @@ function ThreadNavItem({
             <UnreadBadgeCenter>
               <UnreadBadge
                 highlight={(notification.highlight_count ?? 0) > 0}
-                count={notification.notification_count ?? 0}
+                count={getTotalCount(notification)}
               />
             </UnreadBadgeCenter>
           )}

@@ -135,6 +135,7 @@ export type ClientContext = {
   roomToCreators: ObservableValue<Map<string, Set<string>>>;
   roomToVersion: ObservableValue<Map<string, string>>;
   roomToLatestEvent: ObservableValue<Map<string, MessageEventWithoutRoomId>>;
+  roomToLatestMainEvent: ObservableValue<Map<string, MessageEventWithoutRoomId>>;
   userReadReceipt: ObservableValue<ReadReceiptObject[]>;
   notifications: ObservableValue<UnreadNotificationsObject[]>;
   threadNotifications: ObservableValue<UnreadThreadNotificationsObject[]>;
@@ -868,10 +869,7 @@ export const createRoomToTypeObservable = (
   return roomToTypeObservable;
 };
 
-export const createRoomToLatestEventObservable = async (
-  storage: Storage,
-  disposer: Disposer
-): Promise<ObservableValue<Map<string, MessageEventWithoutRoomId>>> => {
+export const createRoomToLatestEventObservable = async (storage: Storage, disposer: Disposer) => {
   const roomLatestEventObjects = await storage.joinRoomLatestEvent.observableRead.getAll();
 
   const roomToLatestEventObservable: ObservableValue<Map<string, MessageEventWithoutRoomId>> =
@@ -881,9 +879,16 @@ export const createRoomToLatestEventObservable = async (
       return roomToLatestEvent;
     }, [roomLatestEventObjects]);
 
-  disposer.collect(roomLatestEventObjects, roomToLatestEventObservable);
+  const roomToLatestMainEvent = new ComputedObservableValue(() => {
+    const latest = new Map<string, MessageEventWithoutRoomId>();
+    roomLatestEventObjects.read.forEach(({ id, latestMain }) => {
+      if (latestMain) latest.set(id, latestMain);
+    });
+    return latest;
+  }, [roomLatestEventObjects]);
+  disposer.collect(roomLatestEventObjects, roomToLatestEventObservable, roomToLatestMainEvent);
 
-  return roomToLatestEventObservable;
+  return { roomToLatestEvent: roomToLatestEventObservable, roomToLatestMainEvent };
 };
 
 export const createUserReceiptObservable = async (

@@ -42,7 +42,7 @@ const DirectMenu = forwardRef<HTMLDivElement, DirectMenuProps>(
     const roomToNotifications = useRoomsNotifications(directRooms, roomToNotificationsAtom);
     const notifications = useRoomsTotalNotifications(roomToNotifications);
     const unreadRooms = useRoomsUnread(directRooms, unreadRoomsAtom);
-    const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+    const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
     const markAsRead = useMarkMultipleRoomsAsRead(directRooms, roomToNotifications, unreadRooms);
 
@@ -90,7 +90,7 @@ export function DirectTab({
     useRoomsNotifications(overflowDirects, roomToNotificationsAtom)
   );
   const overflowUnread = useRoomsUnread(overflowDirects, unreadRoomsAtom);
-  const unreadOrNotification = badge.count > 0 || overflowUnread.size > 0;
+  const unreadOrNotification = badge.hasUnread || overflowUnread.size > 0;
 
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 

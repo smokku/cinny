@@ -10,23 +10,38 @@ Please see LICENSE file in root of repository for full details.
 import { getSync, GetSyncOK } from 'neurone/lib/api/matrix/client/v3/sync';
 import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import { getLatestEventSyncFilter } from './filter';
-import { writeJoinRoomLatestEvent } from './syncWriter/utils';
+import {
+  writeJoinRoomLatestEvent,
+  writeJoinAccountData,
+  writeReadReceipt,
+  writeUnreadNotifications,
+  writeUnreadThreadNotifications,
+} from './syncWriter/utils';
 import { ClientContext } from './context';
 
 export const syncLatestEvent = async (ct: ClientContext, since?: string) => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const snapshotKey = 'unreadReceiptSnapshot';
+  const needsSnapshot = !!since && !(await ct.storage.sessionValue.read.get(snapshotKey));
 
   try {
+    // Older v5 caches discarded unchanged room counters on incremental sync.
+    const filter = getLatestEventSyncFilter();
+    if (needsSnapshot && filter.room) {
+      // Include read boundaries that may point to reactions or membership events.
+      filter.room.state = { types: [], lazy_load_members: true };
+      filter.room.timeline = { limit: 10, unread_thread_notifications: true };
+      filter.room.ephemeral = { types: ['m.receipt'] };
+      filter.room.account_data = { types: ['m.fully_read'] };
+    }
     const resp = await ct.requestAuthJSON(
       getSync({
         searchParams: {
-          filter: JSON.stringify(getLatestEventSyncFilter()),
-          since,
-          timeout: 15000,
+          filter: JSON.stringify(filter),
+          since: needsSnapshot ? undefined : since,
+          timeout: 0,
         },
       }),
-      controller.signal
+      AbortSignal.timeout(needsSnapshot ? 180000 : 15000)
     );
 
     const [error, syncData] = await parseMatrixResp<GetSyncOK>(resp);
@@ -38,11 +53,18 @@ export const syncLatestEvent = async (ct: ClientContext, since?: string) => {
     const { join } = syncData.rooms ?? {};
     if (join) {
       const joinRooms = Object.keys(join);
-      await writeJoinRoomLatestEvent(ct, joinRooms, join);
+      if (needsSnapshot) {
+        await writeReadReceipt(ct, joinRooms, join);
+        await writeJoinAccountData(ct, joinRooms, join);
+        await writeUnreadNotifications(ct, joinRooms, join);
+        await writeUnreadThreadNotifications(ct, joinRooms, join);
+      }
+      await writeJoinRoomLatestEvent(ct, joinRooms, join, !needsSnapshot);
+    }
+    if (!since || (needsSnapshot && join)) {
+      await ct.storage.sessionValue.write.put({ id: snapshotKey, value: true });
     }
   } catch (error) {
     console.error('Latest event sync failed:', error);
-  } finally {
-    clearTimeout(timeoutId);
   }
 };
