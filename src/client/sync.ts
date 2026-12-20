@@ -13,6 +13,7 @@ import {
   MatrixResponseResult,
   parseMatrixResp,
 } from 'neurone/lib/matrix-request';
+import { Presence } from 'neurone/lib/api/types';
 import { getSync, GetSyncOK } from 'neurone/lib/api/matrix/client/v3/sync';
 import { ObservableValue } from 'neurone/lib/utils/observable';
 import { ProgressCallback, responseProgress } from './responseProgress';
@@ -27,7 +28,13 @@ export type SyncCallback = (
   progressCallback?: ProgressCallback
 ) => Promise<void>;
 
-export const createSync = (request: MatrixRequest): [ObservableValue<SyncValue>, SyncCallback] => {
+export const createSync = (
+  request: MatrixRequest
+): [ObservableValue<SyncValue>, SyncCallback, (presence: Presence) => void] => {
+  let syncPresence: Presence | undefined;
+  const setSyncPresence = (presence: Presence) => {
+    syncPresence = presence;
+  };
   const abortController = new AbortController();
   const abortSignal = abortController.signal;
 
@@ -47,6 +54,7 @@ export const createSync = (request: MatrixRequest): [ObservableValue<SyncValue>,
         searchParams: {
           filter: since ? syncFilter : initialSyncFilter,
           full_state: false,
+          set_presence: syncPresence,
           timeout: 30000,
           since,
         },
@@ -90,7 +98,7 @@ export const createSync = (request: MatrixRequest): [ObservableValue<SyncValue>,
     abortController.abort();
   });
 
-  return [syncObservable, sync];
+  return [syncObservable, sync, setSyncPresence];
 };
 
 export type SyncProgress = {
@@ -183,4 +191,5 @@ export const createSyncController = (
 export type SyncContext = {
   observable: ObservableValue<SyncValue>;
   controller: SyncController;
+  setSyncPresence: (presence: Presence) => void;
 };

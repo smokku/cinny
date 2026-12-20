@@ -26,6 +26,18 @@ import {
 import { useNavigate } from 'react-router-dom';
 import FocusTrap from 'focus-trap-react';
 import { useSetAtom } from 'jotai';
+import { useMutation } from '@tanstack/react-query';
+import { Presence } from 'neurone/lib/api/types';
+import { AvatarPresence, PresenceBadge } from '../../../components/presence';
+import {
+  UserHero,
+  UserHeroCover,
+  UserHeroAvatar,
+  UserHeroName,
+} from '../../../components/user-profile/UserHero';
+import { StatusEditor } from '../../../features/settings/account/StatusEditor';
+import { useUserPresence } from '../../../hooks/useUserPresence';
+import { setUserPresence } from '../../../utils/presence';
 import { SidebarItem, SidebarItemTooltip, SidebarAvatar } from '../../../components/sidebar';
 import { UserAvatar } from '../../../components/user-avatar';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
@@ -179,6 +191,12 @@ function AccountSwitcher({ cords, requestClose }: AccountSwitcherProps) {
   );
 }
 
+const PresenceOptions: Array<{ value: Presence; label: string }> = [
+  { value: 'online', label: 'Online' },
+  { value: 'unavailable', label: 'Away' },
+  { value: 'offline', label: 'Offline' },
+];
+
 export function SettingsTab() {
   const ct = useClient();
   const useAuthentication = useMediaAuthentication();
@@ -188,13 +206,27 @@ export function SettingsTab() {
   const [settings, setSettings] = useState(false);
 
   const displayName = profile?.displayName ?? getMxIdLocalPart(userId) ?? userId;
-  const avatarUrl = profile?.avatarUrl
-    ? mxcToHttp(baseUrl, profile.avatarUrl, useAuthentication).thumbnail({
-        width: 96,
-        height: 96,
-        method: 'crop',
-      })
+  const avatar = profile?.avatarUrl && mxcToHttp(baseUrl, profile.avatarUrl, useAuthentication);
+  const avatarUrl = avatar
+    ? avatar.thumbnail({ width: 96, height: 96, method: 'crop' })
     : undefined;
+  const heroAvatarUrl = avatar
+    ? avatar.thumbnail({ width: 160, height: 160, method: 'crop' })
+    : undefined;
+  const heroBannerUrl = profile?.bannerUrl
+    ? mxcToHttp(baseUrl, profile.bannerUrl, useAuthentication).thumbnail({
+        width: 640,
+        height: 192,
+        method: 'scale',
+      })
+    : heroAvatarUrl;
+  const presence = useUserPresence(userId);
+  const currentPresence = presence?.presence ?? 'online';
+  const currentStatus = presence?.status ?? '';
+  const update = useMutation({
+    mutationFn: ({ state, status }: { state: Presence; status: string }) =>
+      setUserPresence(ct, state, status),
+  });
 
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 
@@ -224,25 +256,32 @@ export function SettingsTab() {
   };
 
   return (
-    <SidebarItem active={settings}>
-      <SidebarItemTooltip tooltip="User Menu">
+    <SidebarItem active={!!menuAnchor || settings}>
+      <SidebarItemTooltip tooltip={currentStatus || displayName}>
         {(triggerRef) => (
-          <SidebarAvatar
+          <AvatarPresence
             as="button"
             ref={triggerRef}
+            aria-label={`User menu for ${displayName}`}
+            aria-expanded={!!menuAnchor}
             onClick={handleOpenMenu}
             onContextMenu={handleOpenAccountSwitcher}
+            badge={<PresenceBadge presence={currentPresence} noTooltip size="200" />}
           >
-            <UserAvatar
-              userId={userId}
-              src={avatarUrl}
-              renderFallback={() => <Text size="H4">{nameInitials(displayName)}</Text>}
-            />
-          </SidebarAvatar>
+            <SidebarAvatar as="span">
+              <UserAvatar
+                userId={userId}
+                src={avatarUrl}
+                alt={userId}
+                renderFallback={() => <Text size="H4">{nameInitials(displayName)}</Text>}
+              />
+            </SidebarAvatar>
+          </AvatarPresence>
         )}
       </SidebarItemTooltip>
       <PopOut
         anchor={menuAnchor}
+        offset={6}
         position="Right"
         align="End"
         content={
@@ -257,7 +296,63 @@ export function SettingsTab() {
               escapeDeactivates: stopPropagation,
             }}
           >
-            <Menu style={{ maxWidth: toRem(200), width: '100vw' }}>
+            <Menu style={{ maxWidth: toRem(320), width: '100vw' }}>
+              <Box direction="Column" gap="200">
+                <UserHero>
+                  <UserHeroCover
+                    userId={userId}
+                    avatarUrl={heroAvatarUrl}
+                    bannerUrl={heroBannerUrl}
+                    hasStatus={!!currentStatus}
+                  />
+                  <UserHeroAvatar userId={userId} avatarUrl={heroAvatarUrl} presence={presence} />
+                </UserHero>
+                <Box style={{ padding: `0 ${config.space.S200} ${config.space.S200}` }}>
+                  <UserHeroName displayName={displayName} userId={userId} showFullId />
+                </Box>
+              </Box>
+              <Line variant="Surface" size="300" />
+              <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
+                <StatusEditor
+                  compact
+                  current={currentStatus}
+                  disabled={update.isPending}
+                  onSave={(status) => update.mutateAsync({ state: currentPresence, status })}
+                />
+                {PresenceOptions.map((option) => (
+                  <MenuItem
+                    key={option.value}
+                    size="300"
+                    radii="300"
+                    variant={currentPresence === option.value ? 'Primary' : 'Surface'}
+                    fill={currentPresence === option.value ? 'Soft' : 'None'}
+                    aria-pressed={currentPresence === option.value}
+                    disabled={update.isPending}
+                    onClick={() => {
+                      update.mutate({ state: option.value, status: currentStatus });
+                    }}
+                    after={<PresenceBadge presence={option.value} size="400" />}
+                  >
+                    <Text
+                      size="T300"
+                      style={{
+                        flexGrow: 1,
+                        fontWeight:
+                          currentPresence === option.value ? config.fontWeight.W600 : undefined,
+                      }}
+                    >
+                      {option.label}
+                    </Text>
+                  </MenuItem>
+                ))}
+
+                {update.isError && update.variables.status === currentStatus && (
+                  <Text size="T200" role="alert">
+                    {update.error.message}
+                  </Text>
+                )}
+              </Box>
+              <Line variant="Surface" size="300" />
               <Box direction="Column" gap="100" style={{ padding: config.space.S100 }}>
                 <MenuItem
                   size="300"

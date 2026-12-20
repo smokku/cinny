@@ -75,6 +75,7 @@ export function UserHeroCover({
           )}
           src={bannerUrl}
           alt={userId}
+          decoding="async"
           draggable="false"
           onError={() => setError(true)}
         />
@@ -189,9 +190,11 @@ type UserHeroNameProps = {
   displayName?: string;
   userId: string;
   pronouns?: UserPronoun[];
+  showFullId?: boolean;
 };
-export function UserHeroName({ displayName, userId, pronouns }: UserHeroNameProps) {
+export function UserHeroName({ displayName, userId, pronouns, showFullId }: UserHeroNameProps) {
   const username = getMxIdLocalPart(userId);
+  const identifier = showFullId ? userId : `@${username}`;
 
   return (
     <Box grow="Yes" direction="Column" gap="100">
@@ -205,8 +208,8 @@ export function UserHeroName({ displayName, userId, pronouns }: UserHeroNameProp
         </Text>
       </Box>
       <Box alignItems="Center" gap="200" wrap="Wrap">
-        <Text size="T200" className={classNames(BreakWord, LineClamp3)} title={username}>
-          @{username}
+        <Text size="T200" className={classNames(BreakWord, LineClamp3)} title={identifier}>
+          {identifier}
         </Text>
         {pronouns?.map((pronoun) =>
           pronoun.summary ? (

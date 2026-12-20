@@ -6,9 +6,10 @@ type StatusEditorProps = {
   current?: string;
   onSave: (status: string) => Promise<void>;
   disabled?: boolean;
+  compact?: boolean;
 };
 
-export function StatusEditor({ current = '', onSave, disabled }: StatusEditorProps) {
+export function StatusEditor({ current = '', onSave, disabled, compact }: StatusEditorProps) {
   const [error, setError] = useState<string>();
   const [value, setValue] = useState(current);
   const [saving, setSaving] = useState(false);
@@ -45,7 +46,7 @@ export function StatusEditor({ current = '', onSave, disabled }: StatusEditorPro
   const hasChanges = value !== current;
 
   return (
-    <SettingTile title="Status">
+    <SettingTile title={compact ? undefined : 'Status'}>
       <Box direction="Column" grow="Yes" gap="100">
         <Box
           as="form"
@@ -61,7 +62,8 @@ export function StatusEditor({ current = '', onSave, disabled }: StatusEditorPro
               onChange={handleChange}
               placeholder="What's on your mind?"
               aria-label="Status message"
-              variant="Secondary"
+              variant={compact ? 'Background' : 'Secondary'}
+              size={compact ? '300' : undefined}
               radii="300"
               style={{ paddingRight: config.space.S200 }}
               readOnly={saving || disabled}
@@ -81,18 +83,20 @@ export function StatusEditor({ current = '', onSave, disabled }: StatusEditorPro
               }
             />
           </Box>
-          <Button
-            size="400"
-            variant={hasChanges ? 'Success' : 'Secondary'}
-            fill={hasChanges ? 'Solid' : 'Soft'}
-            outlined
-            radii="300"
-            disabled={!hasChanges || saving || disabled}
-            type="submit"
-          >
-            {saving && <Spinner variant="Success" fill="Solid" size="300" />}
-            <Text size="B400">Save</Text>
-          </Button>
+          {(!compact || hasChanges || saving) && (
+            <Button
+              size={compact ? '300' : '400'}
+              variant={hasChanges ? 'Success' : 'Secondary'}
+              fill={hasChanges ? 'Solid' : 'Soft'}
+              outlined
+              radii="300"
+              disabled={!hasChanges || saving || disabled}
+              type="submit"
+            >
+              {saving && <Spinner variant="Success" fill="Solid" size="300" />}
+              <Text size={compact ? 'B300' : 'B400'}>Save</Text>
+            </Button>
+          )}
         </Box>
         {error && (
           <Text size="T200" role="alert">

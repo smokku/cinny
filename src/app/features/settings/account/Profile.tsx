@@ -37,7 +37,7 @@ import FocusTrap from 'focus-trap-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import { putAvatarUrl, putDisplayname } from 'neurone/lib/api/matrix/client/v3/profile';
-import { putStatus } from 'neurone/lib/api/matrix/client/v3/presence';
+import { setUserPresence } from '../../../utils/presence';
 import { StatusEditor } from './StatusEditor';
 import { useUserPresence } from '../../../hooks/useUserPresence';
 import { TimezoneEditor } from './TimezoneEditor';
@@ -481,20 +481,8 @@ function ProfileExtended({
   const ct = useClient();
   const presence = useUserPresence(userId);
   const currentStatus = presence?.status || '';
-  const handleSaveStatus = useCallback(
-    async (newStatus: string) => {
-      const currentState = presence?.presence ?? 'online';
-      const response = await ct.requestAuthJSON(
-        putStatus({
-          pathParams: { userId },
-          body: { presence: currentState, status_msg: newStatus },
-        })
-      );
-      const [err] = await parseMatrixResp(response);
-      if (err) throw new Error(printMatrixError(err));
-    },
-    [ct, userId, presence]
-  );
+  const handleSaveStatus = (newStatus: string) =>
+    setUserPresence(ct, presence?.presence ?? 'online', newStatus);
 
   return (
     <Box direction="Column" gap="100">
