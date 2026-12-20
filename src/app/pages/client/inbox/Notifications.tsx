@@ -109,6 +109,9 @@ import {
   useObservableValueOptionally,
 } from '../../../hooks/useObservableValue';
 import { Timeline } from '../../../../client/room';
+import { ReadMarker } from '../../../../client/ReadMarker';
+import { getReadReceiptId, ReadReceiptObject } from '../../../../client/storage/collections';
+import { ThreadId } from '../../../../types/matrix/room';
 import { MessageContent } from '../../../components/MessageContent';
 import { fallbackReply, getLatestEditEvent, getReplyId, getThreadId } from '../../../utils/room';
 import { RenderMessageContent } from '../../../components/RenderMessageContent';
@@ -125,35 +128,49 @@ type RoomNotificationsGroup = {
 };
 type NotificationTimeline = {
   nextToken?: string;
-  groups: RoomNotificationsGroup[];
+  notifications: NotificationChunk[];
 };
 type LoadTimeline = (from?: string) => Promise<void>;
 type SilentReloadTimeline = () => Promise<void>;
 
 const groupNotifications = (
   notifications: NotificationChunk[],
-  allowRooms: Set<string>
+  allowRooms: Set<string>,
+  receipts: Map<string, ReadReceiptObject>,
+  userId: string,
+  includeRead: boolean
 ): RoomNotificationsGroup[] => {
   const groups: RoomNotificationsGroup[] = [];
   notifications.forEach((notification) => {
-    if (!allowRooms.has(notification.room_id)) return;
+    const { room_id: roomId, event } = notification;
+    if (!allowRooms.has(roomId)) return;
 
-    const threadId = getThreadId(notification.event);
+    const threadId = getThreadId(event);
+    const receipt = receipts.get(getReadReceiptId(roomId, userId, threadId ?? ThreadId.Main));
+    const roomWide = receipts.get(getReadReceiptId(roomId, userId, ThreadId.Unthreaded));
+    const read =
+      notification.read ||
+      event.sender === userId ||
+      (receipt && !ReadMarker.hasUnread(receipt, event, userId)) ||
+      (roomWide && !ReadMarker.hasUnread(roomWide, event, userId));
+    if (read && !includeRead) return;
+
+    const entry = read && !notification.read ? { ...notification, read: true } : notification;
 
     const groupIndex = groups.length - 1;
     const lastAddedGroup: RoomNotificationsGroup | undefined = groups[groupIndex];
     if (
       lastAddedGroup &&
-      notification.room_id === lastAddedGroup.roomId &&
+      roomId === lastAddedGroup.roomId &&
       threadId === lastAddedGroup.threadId
     ) {
-      lastAddedGroup.notifications.push(notification);
+      lastAddedGroup.notifications.push(entry);
       return;
     }
     groups.push({
-      roomId: notification.room_id,
+      roomId,
       threadId,
-      notifications: [notification],
+      notifications: [entry],
     });
   });
   return groups;
@@ -164,11 +181,10 @@ const useNotificationTimeline = (
   onlyHighlight?: boolean
 ): [NotificationTimeline, LoadTimeline, SilentReloadTimeline] => {
   const ct = useClient();
-  const allRooms = useAtomValue(allRoomsAtom);
-  const allJoinedRooms = useMemo(() => new Set(allRooms), [allRooms]);
+  const generation = useRef(0);
 
   const [notificationTimeline, setNotificationTimeline] = useState<NotificationTimeline>({
-    groups: [],
+    notifications: [],
   });
 
   const fetchNotifications = useCallback(
@@ -191,94 +207,60 @@ const useNotificationTimeline = (
 
   const loadTimeline: LoadTimeline = useCallback(
     async (from) => {
+      // Switching between All and Highlighted can leave an older request in flight.
       if (!from) {
-        setNotificationTimeline({ groups: [] });
+        generation.current += 1;
+        setNotificationTimeline({ notifications: [] });
       }
+      const requestGeneration = generation.current;
       const data = await fetchNotifications(
         from,
         paginationLimit,
         onlyHighlight ? 'highlight' : undefined
       );
-      const groups = groupNotifications(data.notifications, allJoinedRooms);
 
-      setNotificationTimeline((currentTimeline) => {
-        if (currentTimeline.nextToken === from) {
-          return {
-            nextToken: data.next_token,
-            groups: from ? currentTimeline.groups.concat(groups) : groups,
-          };
-        }
-        return currentTimeline;
+      setNotificationTimeline((current) => {
+        if (generation.current !== requestGeneration || current.nextToken !== from) return current;
+        return {
+          nextToken: data.next_token,
+          notifications: from
+            ? current.notifications.concat(data.notifications)
+            : data.notifications,
+        };
       });
     },
-    [paginationLimit, onlyHighlight, fetchNotifications, allJoinedRooms]
+    [paginationLimit, onlyHighlight, fetchNotifications]
   );
 
-  /**
-   * Reload timeline silently i.e without resetting to default.
-   * Fetches the first page and diffs it against current state:
-   * - if nothing new, keeps the existing state reference untouched
-   * - if there are new notifications, only prepends them to the top
-   *   (merging into the first existing group when it's the same room)
-   *   instead of re-fetching/rebuilding the whole timeline.
-   */
+  // Refresh read flags as well as new events, retaining older pages beyond the overlap.
   const silentReloadTimeline: SilentReloadTimeline = useCallback(async () => {
+    const requestGeneration = generation.current;
     const data = await fetchNotifications(
       undefined,
       paginationLimit,
       onlyHighlight ? 'highlight' : undefined
     );
-
-    setNotificationTimeline((currentTimeline) => {
-      // Nothing loaded yet, just seed the state normally.
-      if (currentTimeline.groups.length === 0) {
-        return {
-          nextToken: data.next_token,
-          groups: groupNotifications(data.notifications, allJoinedRooms),
-        };
+    setNotificationTimeline((current) => {
+      if (generation.current !== requestGeneration) return current;
+      const page = data.notifications;
+      const last = page.at(-1);
+      const overlap =
+        last && current.notifications.findIndex((n) => n.event.event_id === last.event.event_id);
+      if (overlap === undefined || overlap < 0) {
+        return { notifications: page, nextToken: data.next_token };
       }
-
-      const existingIds = new Set<string>();
-      currentTimeline.groups.forEach((group) => {
-        group.notifications.forEach((n) => existingIds.add(n.event.event_id));
-      });
-
-      const newNotifications = data.notifications.filter((n) => !existingIds.has(n.event.event_id));
-
-      // Nothing changed — return the same reference so consumers relying
-      // on identity (e.g. memoized lists) don't needlessly re-render.
-      if (newNotifications.length === 0) {
-        return currentTimeline;
-      }
-
-      const newGroups = groupNotifications(newNotifications, allJoinedRooms);
-
-      const lastNewGroup = newGroups[newGroups.length - 1];
-      const firstExistingGroup = currentTimeline.groups[0];
-
-      // Merge into the existing first group if it's the same room, so we
-      // don't end up with two adjacent groups for the same room.
       if (
-        lastNewGroup &&
-        firstExistingGroup?.roomId === lastNewGroup.roomId &&
-        firstExistingGroup.threadId === lastNewGroup.threadId
-      ) {
-        const mergedGroup: RoomNotificationsGroup = {
-          roomId: firstExistingGroup.roomId,
-          notifications: [...lastNewGroup.notifications, ...firstExistingGroup.notifications],
-        };
-        return {
-          nextToken: currentTimeline.nextToken,
-          groups: [...newGroups.slice(0, -1), mergedGroup, ...currentTimeline.groups.slice(1)],
-        };
-      }
-
-      return {
-        nextToken: currentTimeline.nextToken,
-        groups: [...newGroups, ...currentTimeline.groups],
-      };
+        overlap === page.length - 1 &&
+        page.every(
+          (n, i) =>
+            n.event.event_id === current.notifications[i].event.event_id &&
+            n.read === current.notifications[i].read
+        )
+      )
+        return current;
+      return { ...current, notifications: page.concat(current.notifications.slice(overlap + 1)) };
     });
-  }, [paginationLimit, onlyHighlight, fetchNotifications, allJoinedRooms]);
+  }, [paginationLimit, onlyHighlight, fetchNotifications]);
 
   return [notificationTimeline, loadTimeline, silentReloadTimeline];
 };
@@ -483,7 +465,8 @@ function RoomNotificationsGroupComp({
   const notificationCount =
     (threadId ? notification?.threads.get(threadId) : notification)?.notification_count ?? 0;
 
-  const unreadOrNotification = unread || notificationCount > 0;
+  const canMarkAsRead =
+    notificationCount > 0 || (!threadId && unread) || notifications.some((n) => !n.read);
 
   const users = useMemo(
     () => Array.from(new Set(notifications.map((n) => n.event.sender))),
@@ -539,7 +522,7 @@ function RoomNotificationsGroupComp({
           {threadId && <Icon src={Icons.Thread} size="50" />}
         </Box>
         <Box shrink="No">
-          {(threadId ? notificationCount > 0 : unreadOrNotification) && (
+          {canMarkAsRead && (
             <Chip
               variant="Primary"
               radii="Pill"
@@ -569,6 +552,7 @@ const useNotificationsSearchParams = (
   useMemo(
     () => ({
       only: searchParams.get('only') ?? undefined,
+      read: searchParams.get('read') ?? undefined,
     }),
     [searchParams]
   );
@@ -591,12 +575,12 @@ export function Notifications() {
   const [refreshIntervalTime, setRefreshIntervalTime] = useState(DEFAULT_REFRESH_MS);
 
   const onlyHighlight = notificationsSearchParams.only === 'highlight';
-  const setOnlyHighlighted = (highlight: boolean) => {
-    if (highlight) {
-      setSearchParams(new URLSearchParams({ only: 'highlight' }));
-      return;
-    }
-    setSearchParams();
+  const includeRead = notificationsSearchParams.read === '1';
+  const setFilter = (name: keyof InboxNotificationsPathSearchParams, value?: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === undefined) next.delete(name);
+    else next.set(name, value);
+    setSearchParams(next);
   };
 
   const [notificationTimeline, _loadTimeline, silentReloadTimeline] = useNotificationTimeline(
@@ -605,8 +589,27 @@ export function Notifications() {
   );
   const [timelineState, loadTimeline] = useAsyncCallback(_loadTimeline);
 
+  const allRooms = useAtomValue(allRoomsAtom);
+  const allJoinedRooms = useMemo(() => new Set(allRooms), [allRooms]);
+  const userReadReceipts = useObservableValue(ct.userReadReceipt);
+  const receipts = useMemo(
+    () => new Map(userReadReceipts.map((r) => [r.id, r])),
+    [userReadReceipts]
+  );
+  const groups = useMemo(
+    () =>
+      groupNotifications(
+        notificationTimeline.notifications,
+        allJoinedRooms,
+        receipts,
+        ct.session.userId,
+        includeRead
+      ),
+    [notificationTimeline.notifications, allJoinedRooms, receipts, ct.session.userId, includeRead]
+  );
+
   const virtualizer = useVirtualizer({
-    count: notificationTimeline.groups.length,
+    count: groups.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 40,
     overscan: 4,
@@ -634,12 +637,20 @@ export function Notifications() {
   useEffect(() => {
     if (
       timelineState.status === AsyncStatus.Success &&
-      notificationTimeline.groups.length - 1 === lastVItemIndex &&
+      includeRead &&
+      groups.length - 1 === lastVItemIndex &&
       notificationTimeline.nextToken
     ) {
       loadTimeline(notificationTimeline.nextToken);
     }
-  }, [timelineState, notificationTimeline, lastVItemIndex, loadTimeline]);
+  }, [
+    timelineState,
+    notificationTimeline,
+    includeRead,
+    groups.length,
+    lastVItemIndex,
+    loadTimeline,
+  ]);
 
   const roomToTimeline = useObservableValue(ct.roomToTimeline);
 
@@ -680,25 +691,43 @@ export function Notifications() {
                 <Box ref={scrollTopAnchorRef} direction="Column" gap="100">
                   <span data-spacing-node />
                   <Text size="L400">Filter</Text>
-                  <Box gap="200">
-                    <Chip
-                      onClick={() => setOnlyHighlighted(false)}
-                      variant={!onlyHighlight ? 'Success' : 'Surface'}
-                      aria-pressed={!onlyHighlight}
-                      before={!onlyHighlight && <Icon size="100" src={Icons.Check} />}
-                      outlined
+                  <Box gap="200" wrap="Wrap">
+                    <Box role="group" aria-label="Notification Type" gap="200" wrap="Wrap">
+                      <Chip
+                        onClick={() => setFilter('only')}
+                        variant={!onlyHighlight ? 'Success' : 'Surface'}
+                        aria-pressed={!onlyHighlight}
+                        before={!onlyHighlight && <Icon size="100" src={Icons.Check} />}
+                        outlined
+                      >
+                        <Text size="T200">All Notifications</Text>
+                      </Chip>
+                      <Chip
+                        onClick={() => setFilter('only', 'highlight')}
+                        variant={onlyHighlight ? 'Success' : 'Surface'}
+                        aria-pressed={onlyHighlight}
+                        before={onlyHighlight && <Icon size="100" src={Icons.Check} />}
+                        outlined
+                      >
+                        <Text size="T200">Highlighted</Text>
+                      </Chip>
+                    </Box>
+                    <Box
+                      gap="200"
+                      wrap="Wrap"
+                      justifyContent="End"
+                      style={{ marginInlineStart: 'auto' }}
                     >
-                      <Text size="T200">All Notifications</Text>
-                    </Chip>
-                    <Chip
-                      onClick={() => setOnlyHighlighted(true)}
-                      variant={onlyHighlight ? 'Success' : 'Surface'}
-                      aria-pressed={onlyHighlight}
-                      before={onlyHighlight && <Icon size="100" src={Icons.Check} />}
-                      outlined
-                    >
-                      <Text size="T200">Highlighted</Text>
-                    </Chip>
+                      <Chip
+                        onClick={() => setFilter('read', includeRead ? undefined : '1')}
+                        variant={includeRead ? 'Success' : 'Surface'}
+                        aria-pressed={includeRead}
+                        before={includeRead && <Icon size="100" src={Icons.Check} />}
+                        outlined
+                      >
+                        <Text size="T200">Show Read</Text>
+                      </Chip>
+                    </Box>
                   </Box>
                 </Box>
                 <ScrollTopContainer
@@ -724,7 +753,7 @@ export function Notifications() {
                   }}
                 >
                   {vItems.map((vItem) => {
-                    const group = notificationTimeline.groups[vItem.index];
+                    const group = groups[vItem.index];
                     if (!group) return null;
 
                     return (
@@ -759,23 +788,32 @@ export function Notifications() {
                   })}
                 </div>
 
-                {timelineState.status === AsyncStatus.Success &&
-                  notificationTimeline.groups.length === 0 && (
-                    <Box
-                      className={ContainerColor({ variant: 'SurfaceVariant' })}
-                      style={{
-                        padding: config.space.S300,
-                        borderRadius: config.radii.R400,
-                      }}
-                      direction="Column"
-                      gap="200"
-                    >
-                      <Text>No Notifications</Text>
-                      <Text size="T200">
-                        You don&apos;t have any new notifications to display yet.
-                      </Text>
-                    </Box>
-                  )}
+                {timelineState.status === AsyncStatus.Success && groups.length === 0 && (
+                  <Box
+                    className={ContainerColor({ variant: 'SurfaceVariant' })}
+                    style={{
+                      padding: config.space.S300,
+                      borderRadius: config.radii.R400,
+                    }}
+                    direction="Column"
+                    gap="200"
+                  >
+                    <Text>{includeRead ? 'No Notifications' : 'No Unread Notifications'}</Text>
+                    {notificationTimeline.nextToken && (
+                      <Text size="T200">You can check older notifications below.</Text>
+                    )}
+                  </Box>
+                )}
+
+                {notificationTimeline.nextToken && (!includeRead || !groups.length) && (
+                  <Chip
+                    onClick={() => loadTimeline(notificationTimeline.nextToken)}
+                    disabled={timelineState.status === AsyncStatus.Loading}
+                    outlined
+                  >
+                    <Text size="T200">Load Older Notifications</Text>
+                  </Chip>
+                )}
 
                 {timelineState.status === AsyncStatus.Loading && (
                   <Box direction="Column" gap="100">
