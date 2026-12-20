@@ -102,6 +102,9 @@ import { useAllJoinedRoomsSet } from '../../../hooks/useAllJoinedRoomsSet';
 import { unreadRoomsAtom } from '../../../state/room/roomToUnread';
 import { useRoomsUnread } from '../../../state/hooks/unread';
 import { RoomAccessIndicator } from '../../../components/RoomAccessIndicator';
+import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
+import { useRoomBannerUrl } from '../../../hooks/useRoomBanner';
+import * as css from './SpaceBanner.css';
 import { useMarkMultipleRoomsAsRead } from '../../../hooks/useMarkAsRead';
 
 type SpaceMenuProps = {
@@ -253,9 +256,15 @@ const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(({ requestClose }, 
 
 type SpaceHeaderProps = {
   spaceName: string;
+  lobbySelected: boolean;
 };
-function SpaceHeader({ spaceName }: SpaceHeaderProps) {
+function SpaceHeader({ spaceName, lobbySelected }: SpaceHeaderProps) {
   const spaceId = useSpace();
+  const bannerUrl = useRoomBannerUrl(spaceId);
+  const screenSize = useScreenSizeContext();
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const showBanner =
+    bannerUrl && bannerUrl !== failedUrl && (!lobbySelected || screenSize === ScreenSize.Mobile);
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 
   const handleOpenMenu: MouseEventHandler<HTMLButtonElement> = (evt) => {
@@ -268,21 +277,31 @@ function SpaceHeader({ spaceName }: SpaceHeaderProps) {
 
   return (
     <>
-      <PageNavHeader>
-        <Box alignItems="Center" grow="Yes" gap="300">
-          <Box grow="Yes" alignItems="Center" gap="200">
-            <Text size="H4" truncate>
-              {spaceName}
-            </Text>
-            <RoomAccessIndicator roomId={spaceId} />
+      <div className={css.Container}>
+        {showBanner && (
+          <img
+            className={css.Picture}
+            src={bannerUrl}
+            alt=""
+            onError={() => setFailedUrl(bannerUrl)}
+          />
+        )}
+        <PageNavHeader className={css.Header}>
+          <Box alignItems="Center" grow="Yes" gap="300">
+            <Box grow="Yes" alignItems="Center" gap="200">
+              <Text size="H4" truncate>
+                {spaceName}
+              </Text>
+              <RoomAccessIndicator roomId={spaceId} />
+            </Box>
+            <Box shrink="No">
+              <IconButton aria-pressed={!!menuAnchor} variant="Background" onClick={handleOpenMenu}>
+                <Icon src={Icons.VerticalDots} size="200" />
+              </IconButton>
+            </Box>
           </Box>
-          <Box shrink="No">
-            <IconButton aria-pressed={!!menuAnchor} variant="Background" onClick={handleOpenMenu}>
-              <Icon src={Icons.VerticalDots} size="200" />
-            </IconButton>
-          </Box>
-        </Box>
-      </PageNavHeader>
+        </PageNavHeader>
+      </div>
       {menuAnchor && (
         <PopOut
           anchor={menuAnchor}
@@ -457,7 +476,7 @@ export function Space() {
 
   return (
     <PageNav>
-      <SpaceHeader spaceName={getRoomName(spaceId) ?? 'Unknown'} />
+      <SpaceHeader spaceName={getRoomName(spaceId) ?? 'Unknown'} lobbySelected={lobbySelected} />
       <PageNavContent scrollRef={scrollRef}>
         <Box direction="Column" gap="300">
           {replacementRoomId && (

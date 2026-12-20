@@ -30,9 +30,7 @@ import { putStateEvent } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { ObjectReader } from 'neurone/lib/utils';
 import { putAccountData } from 'neurone/lib/api/matrix/client/v3/user';
-import { mxcToHttp } from '../../../client/mxcToHttp';
-import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
-import { useRoomBanner } from '../../hooks/useRoomBanner';
+import { useRoomBannerUrl } from '../../hooks/useRoomBanner';
 import { useSpace } from '../../hooks/useSpace';
 import { Page, PageContent, PageContentCenter, PageHeroSection } from '../../components/page';
 import {
@@ -193,11 +191,7 @@ export function Lobby() {
   const membersPending = usePendingMembers(spaceId);
   usePendingMemberLoader(spaceId, membersPending);
 
-  const useAuthentication = useMediaAuthentication();
-  const bannerMxc = useRoomBanner(spaceId);
-  const bannerUrl = bannerMxc
-    ? mxcToHttp(ct.session.baseUrl, bannerMxc, useAuthentication).url()
-    : undefined;
+  const bannerUrl = useRoomBannerUrl(spaceId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLDivElement>(null);
