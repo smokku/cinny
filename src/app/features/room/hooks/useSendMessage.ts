@@ -32,14 +32,9 @@ import { getImageInfo } from '../../../utils/matrix';
 import { getImageUrlBlob, loadImageElement } from '../../../utils/dom';
 import { UploadItem } from '../../../state/room/roomInputDrafts';
 import { Upload, UploadSuccess } from '../../../state/upload';
-import { fulfilledPromiseSettledResult } from '../../../utils/common';
+import { buildGalleryContent, getUploadMsgContent } from '../msgContent';
 import {
-  getAudioMsgContent,
-  getFileMsgContent,
-  getImageMsgContent,
-  getVideoMsgContent,
-} from '../msgContent';
-import {
+  BaseContent,
   MsgType,
   MessageContent,
   RelationType,
@@ -87,6 +82,42 @@ export type ReplyToData = {
   ping: boolean;
 };
 
+const serializeComposer = (editor: Editor, isMarkdown: boolean) => ({
+  plainText: toPlainText(editor.children, isMarkdown).trim(),
+  customHtml: trimCustomHtml(
+    toMatrixCustomHTML(editor.children, {
+      allowTextFormatting: true,
+      allowBlockMarkdown: isMarkdown,
+      allowInlineMarkdown: isMarkdown,
+    })
+  ),
+});
+
+const getComposerMentions = (
+  ct: ReturnType<typeof useClient>,
+  editor: Editor,
+  replyTo?: ReplyToData
+) => {
+  const { users, room } = getMentions(ct, editor);
+  if (replyTo && replyTo.userId !== ct.session.userId && replyTo.ping) {
+    users.add(replyTo.userId);
+  }
+  return getMentionContent(Array.from(users), room);
+};
+
+const getMessageRelation = (threadId?: string, replyId?: string): BaseContent['m.relates_to'] => {
+  if (threadId) {
+    // Implicit replies point back to the root, while explicit replies keep their target.
+    return {
+      event_id: threadId,
+      rel_type: RelationType.Thread,
+      'm.in_reply_to': { event_id: replyId ?? threadId },
+      ...(replyId ? {} : { is_falling_back: true }),
+    };
+  }
+  return replyId ? { 'm.in_reply_to': { event_id: replyId } } : undefined;
+};
+
 export type SendMessageCallback = (replyTo?: ReplyToData) => void;
 
 export const useSendMessage = (
@@ -103,14 +134,7 @@ export const useSendMessage = (
   const sendMessage: SendMessageCallback = useCallback(
     async (replyTo) => {
       const commandName = getBeginCommand(editor);
-      let plainText = toPlainText(editor.children, isMarkdown).trim();
-      let customHtml = trimCustomHtml(
-        toMatrixCustomHTML(editor.children, {
-          allowTextFormatting: true,
-          allowBlockMarkdown: isMarkdown,
-          allowInlineMarkdown: isMarkdown,
-        })
-      );
+      let { plainText, customHtml } = serializeComposer(editor, isMarkdown);
       let msgType: MsgType = MsgType.Text;
 
       if (commandName) {
@@ -146,47 +170,18 @@ export const useSendMessage = (
 
       const body = plainText;
       const formattedBody = customHtml;
-      const mentionData = getMentions(ct, editor);
-
       const content: MessageContent = {
         msgtype: msgType,
         body,
+        'm.mentions': getComposerMentions(ct, editor, replyTo),
       };
-
-      if (replyTo && replyTo.userId !== ct.session.userId && replyTo.ping) {
-        mentionData.users.add(replyTo.userId);
-      }
-
-      const mMentions = getMentionContent(Array.from(mentionData.users), mentionData.room);
-      content['m.mentions'] = mMentions;
 
       if (replyTo || !customHtmlEqualsPlainText(formattedBody, body)) {
         content.format = 'org.matrix.custom.html';
         content.formatted_body = formattedBody;
       }
-      if (replyTo) {
-        content['m.relates_to'] = {
-          'm.in_reply_to': {
-            event_id: replyTo.eventId,
-          },
-        };
-      }
-      if (threadId) {
-        content['m.relates_to'] = {
-          ...content['m.relates_to'],
-          event_id: threadId,
-          rel_type: RelationType.Thread,
-        };
-        if (!replyTo) {
-          // this should be the latest threaded message event_id
-          // but we will always keep it to root. The intention is
-          // so user always see this message in response to original
-          // thread root message as they are not in response to the latest
-          // message from thread
-          content['m.relates_to']['m.in_reply_to'] = { event_id: threadId };
-          content['m.relates_to'].is_falling_back = true;
-        }
-      }
+      const relation = getMessageRelation(threadId, replyTo?.eventId);
+      if (relation) content['m.relates_to'] = relation;
 
       const localMessage = new LocalMessage(roomId, MessageEvent.RoomMessage, content);
       sendLocalMessage(localMessage);
@@ -237,6 +232,7 @@ export const useSendStickerMessage = (threadId?: string) => {
 };
 
 export const useSendUploadMessage = (
+  editor: Editor,
   dropUploads: (uploads: Upload[]) => void,
   threadId?: string
 ) => {
@@ -244,40 +240,42 @@ export const useSendUploadMessage = (
   const roomId = useRoom();
 
   const sendLocalMessage = useSendLocalMessage();
+  const [isMarkdown] = useSetting('isMarkdown');
 
-  const sendUpload = async (uploadItems: UploadItem[], uploads: UploadSuccess[]) => {
-    const contentsPromises = uploads.map(async (upload) => {
-      const fileItem = uploadItems.find((f) => f.file === upload.file);
-      if (!fileItem) throw new Error('Broken upload');
+  const sendUpload = async (
+    uploadItems: UploadItem[],
+    uploads: UploadSuccess[],
+    replyTo?: ReplyToData
+  ) => {
+    const isGallery = uploads.length >= 2;
+    const caption = isGallery ? serializeComposer(editor, isMarkdown) : undefined;
+    const mentions = isGallery ? getComposerMentions(ct, editor, replyTo) : undefined;
+    const relation = getMessageRelation(threadId, isGallery ? replyTo?.eventId : undefined);
+    const contents = await Promise.all(
+      uploads.map((upload, index) => {
+        const item = uploadItems[index];
+        if (item.file !== upload.file) throw new Error('Upload selection changed');
+        return getUploadMsgContent(ct, item, upload.mxc);
+      })
+    );
 
-      if (fileItem.file.type.startsWith('image')) {
-        return getImageMsgContent(ct, fileItem, upload.mxc);
-      }
-      if (fileItem.file.type.startsWith('video')) {
-        return getVideoMsgContent(ct, fileItem, upload.mxc);
-      }
-      if (fileItem.file.type.startsWith('audio')) {
-        return getAudioMsgContent(fileItem, upload.mxc);
-      }
-      return getFileMsgContent(fileItem, upload.mxc);
-    });
+    const payload = caption
+      ? {
+          ...buildGalleryContent(
+            contents.map(({ msgtype, ...item }) => ({ ...item, itemtype: msgtype })),
+            caption.plainText,
+            caption.plainText && !customHtmlEqualsPlainText(caption.customHtml, caption.plainText)
+              ? caption.customHtml
+              : undefined
+          ),
+          'm.mentions': mentions,
+        }
+      : contents[0];
+    if (!payload) return;
+
+    const content = relation ? { ...payload, 'm.relates_to': relation } : payload;
+    await sendLocalMessage(new LocalMessage(roomId, MessageEvent.RoomMessage, content));
     dropUploads(uploads);
-    const contents = fulfilledPromiseSettledResult(await Promise.allSettled(contentsPromises));
-
-    contents.forEach((c) => {
-      const content = { ...c };
-      if (threadId) {
-        content['m.relates_to'] = {
-          event_id: threadId,
-          rel_type: RelationType.Thread,
-          'm.in_reply_to': { event_id: threadId },
-          is_falling_back: true,
-        };
-      }
-
-      const localMessage = new LocalMessage(roomId, MessageEvent.RoomMessage, content);
-      sendLocalMessage(localMessage);
-    });
   };
 
   return sendUpload;

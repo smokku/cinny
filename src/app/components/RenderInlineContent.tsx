@@ -20,7 +20,8 @@ import {
   EmptyContent,
   FallbackContent,
 } from './message';
-import { MsgType } from '../../types/matrix/common';
+import { readGallery, getGalleryPreview } from '../utils/gallery';
+import { GALLERY_MSGTYPE, MsgType } from '../../types/matrix/common';
 import { rContent } from '../../client/reader';
 import { MessageEvent } from '../../types/matrix/room';
 
@@ -62,6 +63,17 @@ export function RenderInlineContent({
   }
 
   const msgType = rContent.msgtype(content);
+
+  if (msgType === GALLERY_MSGTYPE) {
+    const summary = getGalleryPreview(readGallery(content));
+    return (
+      <FallbackContent iconSrc={Icons.Photo}>
+        <Text size={size} truncate>
+          {summary}
+        </Text>
+      </FallbackContent>
+    );
+  }
 
   if (msgType === MsgType.Text) {
     return (

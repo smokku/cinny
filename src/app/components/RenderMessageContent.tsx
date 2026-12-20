@@ -13,6 +13,7 @@ import { Opts } from 'linkifyjs';
 import { config } from 'folds';
 import {
   EmptyContent,
+  BrokenContent,
   MAudio,
   MEmote,
   MFile,
@@ -24,7 +25,9 @@ import {
   MVideo,
   UnsupportedContent,
 } from './message';
-import { MsgType } from '../../types/matrix/common';
+import { MGallery } from './message/MGallery';
+import { getGalleryCaptionContent, readGallery } from '../utils/gallery';
+import { GALLERY_MSGTYPE, MsgType } from '../../types/matrix/common';
 import { rContent } from '../../client/reader';
 import { MessageEvent } from '../../types/matrix/room';
 
@@ -90,6 +93,48 @@ export function RenderMessageContent({
   };
 
   const msgType = rContent.msgtype(content);
+
+  if (msgType === GALLERY_MSGTYPE) {
+    const galleryContent = readGallery(content);
+    const captionContent = getGalleryCaptionContent(galleryContent);
+    if (!galleryContent.itemtypes.length && !captionContent) return <BrokenContent />;
+
+    return (
+      <MGallery
+        content={galleryContent}
+        renderItem={(itemContent) => (
+          <RenderMessageContent
+            displayName={displayName}
+            eventType={eventType}
+            ts={ts}
+            content={itemContent}
+            mediaAutoLoad={mediaAutoLoad}
+            urlPreview={urlPreview}
+            highlightRegex={highlightRegex}
+            htmlReactParserOptions={htmlReactParserOptions}
+            linkifyOpts={linkifyOpts}
+            outlineAttachment={outlineAttachment}
+          />
+        )}
+        renderCaption={
+          captionContent
+            ? () => (
+                <MText
+                  style={{ marginTop: config.space.S200 }}
+                  edited={edited}
+                  content={captionContent}
+                  urlPreview={urlPreview}
+                  ts={ts}
+                  highlightRegex={highlightRegex}
+                  htmlReactParserOptions={htmlReactParserOptions}
+                  linkifyOpts={linkifyOpts}
+                />
+              )
+            : undefined
+        }
+      />
+    );
+  }
 
   if (msgType === MsgType.Text) {
     return (
