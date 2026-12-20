@@ -117,8 +117,11 @@ import { fallbackReply, getLatestEditEvent, getReplyId, getThreadId } from '../.
 import { RenderMessageContent } from '../../../components/RenderMessageContent';
 import { rContent } from '../../../../client/reader';
 import { redacted } from '../../../../client/room/relations';
-import { useMarkAsRead } from '../../../hooks/useMarkAsRead';
-import { useRoomNotifications } from '../../../state/hooks/roomNotifications';
+import { useMarkAsRead, useMarkRoomsAsRead } from '../../../hooks/useMarkAsRead';
+import {
+  getRoomTotalNotifications,
+  useRoomNotifications,
+} from '../../../state/hooks/roomNotifications';
 import { roomToNotificationsAtom } from '../../../state/room/roomToNotifications';
 
 type RoomNotificationsGroup = {
@@ -608,6 +611,21 @@ export function Notifications() {
     [notificationTimeline.notifications, allJoinedRooms, receipts, ct.session.userId, includeRead]
   );
 
+  const roomToNotifications = useAtomValue(roomToNotificationsAtom);
+  const roomsToMark = useMemo(() => {
+    const ids = new Set<string>();
+    roomToNotifications.forEach((counts, roomId) => {
+      if (allJoinedRooms.has(roomId) && getRoomTotalNotifications(counts).count > 0)
+        ids.add(roomId);
+    });
+    groups.forEach(({ roomId, notifications }) => {
+      if (notifications.some((n) => !n.read)) ids.add(roomId);
+    });
+    return Array.from(ids);
+  }, [roomToNotifications, allJoinedRooms, groups]);
+  const [markAllState, markRoomsAsRead] = useAsyncCallback(useMarkRoomsAsRead());
+  const markingAll = markAllState.status === AsyncStatus.Loading;
+
   const virtualizer = useVirtualizer({
     count: groups.length,
     getScrollElement: () => scrollRef.current,
@@ -727,8 +745,26 @@ export function Notifications() {
                       >
                         <Text size="T200">Show Read</Text>
                       </Chip>
+                      {(roomsToMark.length > 0 || markingAll) && (
+                        <Chip
+                          onClick={() => markRoomsAsRead(roomsToMark).catch(() => undefined)}
+                          disabled={markingAll}
+                          variant="Primary"
+                          radii="Pill"
+                          before={<Icon size="100" src={Icons.CheckTwice} />}
+                        >
+                          <Text size="T200">Mark All as Read</Text>
+                        </Chip>
+                      )}
                     </Box>
                   </Box>
+                  {markAllState.status === AsyncStatus.Error && roomsToMark.length > 0 && (
+                    <Text role="alert" size="T200">
+                      {markAllState.error instanceof Error
+                        ? markAllState.error.message
+                        : 'Unable to mark rooms as read.'}
+                    </Text>
+                  )}
                 </Box>
                 <ScrollTopContainer
                   scrollRef={scrollRef}
