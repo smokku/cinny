@@ -10,6 +10,9 @@ Please see LICENSE file in root of repository for full details.
 import to from 'await-to-js';
 import { postUpload, PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
 import {
+  GALLERY_MSGTYPE,
+  IGalleryContent,
+  IGalleryItem,
   IAudioContent,
   IFileContent,
   IImageContent,
@@ -30,6 +33,7 @@ import {
 import { encryptFile, getImageInfo, getThumbnailContent, getVideoInfo } from '../../utils/matrix';
 import { UploadItem } from '../../state/room/roomInputDrafts';
 import { encodeBlurHash } from '../../utils/blurHash';
+import { getGalleryBody, getGalleryFormattedBody } from '../../utils/gallery';
 import { scaleYDimension } from '../../utils/common';
 import { ClientContext } from '../../../client/context';
 import { getAuthUploadRequest } from '../../../client/request';
@@ -184,5 +188,41 @@ export const getFileMsgContent = (item: UploadItem, mxc: string): IFileContent =
   } else {
     content.url = mxc;
   }
+  return content;
+};
+
+export const getUploadMsgContent = async (
+  ct: ClientContext,
+  item: UploadItem,
+  mxc: string
+): Promise<IImageContent | IVideoContent | IAudioContent | IFileContent> => {
+  if (item.file.type.startsWith('image')) {
+    return getImageMsgContent(ct, item, mxc);
+  }
+  if (item.file.type.startsWith('video')) {
+    return getVideoMsgContent(ct, item, mxc);
+  }
+  if (item.file.type.startsWith('audio')) {
+    return getAudioMsgContent(item, mxc);
+  }
+  return getFileMsgContent(item, mxc);
+};
+
+export const buildGalleryContent = (
+  items: IGalleryItem[],
+  caption?: string,
+  formattedCaption?: string
+): IGalleryContent => {
+  const content: IGalleryContent = {
+    msgtype: GALLERY_MSGTYPE,
+    body: getGalleryBody(items, caption),
+    itemtypes: items,
+  };
+
+  if (formattedCaption) {
+    content.format = 'org.matrix.custom.html';
+    content.formatted_body = getGalleryFormattedBody(items, formattedCaption);
+  }
+
   return content;
 };

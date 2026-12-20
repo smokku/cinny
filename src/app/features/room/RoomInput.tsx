@@ -43,7 +43,9 @@ import { EmojiBoard, EmojiBoardTab } from '../../components/emoji-board';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { useTypingStatusUpdater } from '../../hooks/useTypingStatusUpdater';
 import {
+  UploadItem,
   composerToDraftAtom,
+  roomUploadContentToUploadAtom,
   getComposerId,
   composerToReplyDraftAtom,
 } from '../../state/room/roomInputDrafts';
@@ -78,6 +80,7 @@ import { useRoomMembersAPI } from '../../hooks/useRoomMembers';
 import { FileDropDialog } from './FileDropDialog';
 import { useUploadItemPicker } from './hooks/useUploadItemPicker';
 import { useUploadItems } from './hooks/useUploadItems';
+import { UploadSuccess } from '../../state/upload';
 import { useUploadsAtom } from './hooks/useUploadsAtom';
 import { useObservableValue } from '../../hooks/useObservableValue';
 import { useClient } from '../../hooks/useClient';
@@ -155,7 +158,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     const sendMessage = useSendMessage(editor, commands, threadId);
     const sendSticker = useSendStickerMessage(threadId);
-    const sendUploads = useSendUploadMessage(dropUploads, threadId);
+    const sendUploads = useSendUploadMessage(editor, dropUploads, threadId);
 
     useElementSizeObserver(
       useCallback(() => fileDropContainerRef.current, [fileDropContainerRef]),
@@ -176,8 +179,30 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       [roomId, editor, setDraft]
     );
 
+    const handleSendUpload = async (items: UploadItem[], uploads: UploadSuccess[]) => {
+      const submittedChildren = editor.children;
+      await sendUploads(
+        items,
+        uploads,
+        replyDraft ? { userId: replyDraft.userId, eventId: replyDraft.eventId, ping } : undefined
+      );
+
+      if (uploads.length >= 2 && editor.children === submittedChildren) {
+        resetEditor(editor);
+        resetEditorHistory(editor);
+        sendTypingStatus(false);
+      }
+
+      if (uploads.length >= 2 && replyDraft) {
+        setReplyDraft((current) => (current === replyDraft ? undefined : current));
+      }
+    };
+
     const submit = useCallback(() => {
       uploadBoardHandlers.current?.handleSend();
+
+      // Gallery mode: handleSendUpload handles caption + editor reset
+      if (uploadItems.length >= 2) return;
 
       sendMessage(
         replyDraft
@@ -193,7 +218,15 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
       resetEditorHistory(editor);
       setReplyDraft(undefined);
       sendTypingStatus(false);
-    }, [editor, replyDraft, ping, sendTypingStatus, setReplyDraft, sendMessage]);
+    }, [
+      uploadItems.length,
+      editor,
+      replyDraft,
+      ping,
+      sendTypingStatus,
+      setReplyDraft,
+      sendMessage,
+    ]);
 
     const handleKeyDown: KeyboardEventHandler = useCallback(
       (evt) => {
@@ -252,40 +285,6 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     return (
       <div ref={ref}>
-        {uploadItems.length > 0 && (
-          <UploadBoard
-            header={
-              <UploadBoardHeader
-                open={uploadBoard}
-                onToggle={() => setUploadBoard(!uploadBoard)}
-                uploadItems={uploadItems}
-                uploadsAtom={uploadsAtom}
-                onSend={sendUploads}
-                imperativeHandlerRef={uploadBoardHandlers}
-                onCancel={dropUploads}
-              />
-            }
-          >
-            {uploadBoard && (
-              <Scroll size="300" hideTrack visibility="Hover">
-                <UploadBoardContent>
-                  {Array.from(uploadItems)
-                    .reverse()
-                    .map((fileItem, index) => (
-                      <UploadCardRenderer
-                        // eslint-disable-next-line react/no-array-index-key
-                        key={index}
-                        isEncrypted={!!fileItem.encInfo}
-                        fileItem={fileItem}
-                        setMetadata={updateUploadMetadata}
-                        onRemove={removeUploadItem}
-                      />
-                    ))}
-                </UploadBoardContent>
-              </Scroll>
-            )}
-          </UploadBoard>
-        )}
         <FileDropDialog visible={dropZoneVisible} />
         {autocompleteQuery?.prefix === AutocompletePrefix.RoomMention && (
           <RoomMentionAutocomplete
@@ -329,43 +328,76 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
           onKeyUp={handleKeyUp}
           onPaste={handlePaste}
           top={
-            replyDraft && (
-              <div>
-                <Box
-                  alignItems="Center"
-                  gap="300"
-                  style={{ padding: `${config.space.S200} ${config.space.S300} 0` }}
-                >
-                  <IconButton
-                    onClick={() => setReplyDraft(undefined)}
-                    variant="SurfaceVariant"
-                    size="300"
-                    radii="300"
-                  >
-                    <Icon src={Icons.Cross} size="50" />
-                  </IconButton>
-                  <Box grow="Yes" direction="Row" gap="200" alignItems="Center">
-                    <Text size="T300" truncate>
-                      Reply{' '}
-                      <strong style={{ color: replyUsernameColor }}>
-                        @{memberAPI.getName(replyDraft.userId)}
-                      </strong>
-                    </Text>
-                  </Box>
-                  <Box alignItems="Center" shrink="No" gap="100">
-                    <Text as="label" size="T200">
-                      Ping:
-                    </Text>
-                    <Checkbox
-                      checked={ping}
-                      onClick={() => setPing(!ping)}
-                      variant="Success"
-                      size="100"
+            <>
+              {uploadItems.length > 0 && (
+                <UploadBoard
+                  header={
+                    <UploadBoardHeader
+                      open={uploadBoard}
+                      onToggle={() => setUploadBoard(!uploadBoard)}
+                      uploadItems={uploadItems}
+                      uploadsAtom={uploadsAtom}
+                      onSend={handleSendUpload}
+                      imperativeHandlerRef={uploadBoardHandlers}
+                      onCancel={dropUploads}
                     />
+                  }
+                >
+                  {uploadBoard && (
+                    <Scroll direction="Horizontal" size="300" hideTrack visibility="Hover">
+                      <UploadBoardContent>
+                        {uploadItems.map((fileItem) => (
+                          <UploadCardRenderer
+                            key={roomUploadContentToUploadAtom(fileItem.file).toString()}
+                            isEncrypted={!!fileItem.encInfo}
+                            fileItem={fileItem}
+                            setMetadata={updateUploadMetadata}
+                            onRemove={removeUploadItem}
+                          />
+                        ))}
+                      </UploadBoardContent>
+                    </Scroll>
+                  )}
+                </UploadBoard>
+              )}
+              {replyDraft && (
+                <div>
+                  <Box
+                    alignItems="Center"
+                    gap="300"
+                    style={{ padding: `${config.space.S200} ${config.space.S300} 0` }}
+                  >
+                    <IconButton
+                      onClick={() => setReplyDraft(undefined)}
+                      variant="SurfaceVariant"
+                      size="300"
+                      radii="300"
+                    >
+                      <Icon src={Icons.Cross} size="50" />
+                    </IconButton>
+                    <Box grow="Yes" direction="Row" gap="200" alignItems="Center">
+                      <Text size="T300" truncate>
+                        Reply{' '}
+                        <strong style={{ color: replyUsernameColor }}>
+                          @{memberAPI.getName(replyDraft.userId)}
+                        </strong>
+                      </Text>
+                    </Box>
+                    <Box alignItems="Center" shrink="No" gap="100">
+                      <Text as="label" size="T200">
+                        Ping:
+                      </Text>
+                      <Checkbox
+                        checked={ping}
+                        onClick={() => setPing(!ping)}
+                        variant="Success"
+                        size="100"
+                      />
+                    </Box>
                   </Box>
-                </Box>
-              </div>
-            )
+                </div>
+              )}
+            </>
           }
           before={
             <IconButton

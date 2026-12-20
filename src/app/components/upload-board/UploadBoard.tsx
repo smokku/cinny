@@ -7,7 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { MutableRefObject, ReactNode, useImperativeHandle, useRef } from 'react';
+import React, { MutableRefObject, ReactNode, useImperativeHandle, useRef, useState } from 'react';
 import { Badge, Box, Chip, Header, Icon, Icons, Spinner, Text, as, percent } from 'folds';
 import classNames from 'classnames';
 import { useAtomValue } from 'jotai';
@@ -20,15 +20,11 @@ type UploadBoardProps = {
   header: ReactNode;
 };
 export const UploadBoard = as<'div', UploadBoardProps>(({ header, children, ...props }, ref) => (
-  <Box className={css.UploadBoardBase} {...props} ref={ref}>
-    <Box className={css.UploadBoardContainer} justifyContent="End">
-      <Box className={classNames(css.UploadBoard)} direction="Column">
-        <Box grow="Yes" direction="Column">
-          {children}
-        </Box>
-        <Box direction="Column" shrink="No">
-          {header}
-        </Box>
+  <Box className={css.UploadBoardBase} direction="Column" {...props} ref={ref}>
+    <Box className={css.UploadBoard} direction="Column">
+      <Box grow="Yes">{children}</Box>
+      <Box direction="Column" shrink="No">
+        {header}
       </Box>
     </Box>
   </Box>
@@ -55,10 +51,13 @@ export function UploadBoardHeader({
   onSend,
   imperativeHandlerRef,
 }: UploadBoardHeaderProps) {
+  const [sendFailed, setSendFailed] = useState(false);
   const sendingRef = useRef(false);
   const uploads = useAtomValue(uploadsAtom);
 
-  const isSuccess = uploads.every((upload) => upload.status === UploadStatus.Success);
+  const isSuccess = uploads.every(
+    (upload): upload is UploadSuccess => upload.status === UploadStatus.Success
+  );
   const isError = uploads.some((upload) => upload.status === UploadStatus.Error);
   const progress = uploads.reduce(
     (acc, upload) => {
@@ -75,13 +74,16 @@ export function UploadBoardHeader({
   );
 
   const handleSend = async () => {
-    if (sendingRef.current) return;
+    if (sendingRef.current || uploads.length === 0 || !isSuccess) return;
     sendingRef.current = true;
-    await onSend(
-      uploadItems,
-      uploads.filter((upload) => upload.status === UploadStatus.Success) as UploadSuccess[]
-    );
-    sendingRef.current = false;
+    setSendFailed(false);
+    try {
+      await onSend(uploadItems, uploads);
+    } catch {
+      setSendFailed(true);
+    } finally {
+      sendingRef.current = false;
+    }
   };
 
   useImperativeHandle(imperativeHandlerRef, () => ({
@@ -104,9 +106,10 @@ export function UploadBoardHeader({
         <Text size="H6">Files</Text>
       </Box>
       <Box className={css.UploadBoardHeaderContent} alignItems="Center" gap="100">
-        {isSuccess && (
+        {uploads.length === 1 && isSuccess && (
           <Chip
             as="button"
+            type="button"
             onClick={handleSend}
             variant="Primary"
             radii="Pill"
@@ -115,6 +118,11 @@ export function UploadBoardHeader({
           >
             <Text size="B300">Send</Text>
           </Chip>
+        )}
+        {sendFailed && (
+          <Text size="T200" role="alert">
+            Could not send attachments. Try again.
+          </Text>
         )}
         {isError && !open && (
           <Badge variant="Critical" fill="Solid" radii="300">
@@ -148,8 +156,9 @@ export function UploadBoardHeader({
 export const UploadBoardContent = as<'div'>(({ className, children, ...props }, ref) => (
   <Box
     className={classNames(css.UploadBoardContent, className)}
-    direction="Column"
+    direction="Row"
     gap="200"
+    shrink="No"
     {...props}
     ref={ref}
   >

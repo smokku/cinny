@@ -10,7 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import { recipe } from '@vanilla-extract/recipes';
 import { DefaultReset, color, toRem } from 'folds';
 
-export const UrlPreviewHolderGradient = recipe({
+export const Gradient = recipe({
   base: [
     DefaultReset,
     {
@@ -33,7 +33,7 @@ export const UrlPreviewHolderGradient = recipe({
     },
   },
 });
-export const UrlPreviewHolderBtn = recipe({
+export const Button = recipe({
   base: [
     DefaultReset,
     {
