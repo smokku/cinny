@@ -34,7 +34,7 @@ const markScopeAsRead = async (
   privateReceipt: boolean,
   threadId?: string
 ) => {
-  if (ct.firstSync.read) return;
+  if (ct.firstSync.read) return false;
   const roomWide = threadId === ThreadId.Unthreaded;
   const latest = roomWide ? undefined : getLatestTimelineEvent(ct, roomId, threadId);
   const main =
@@ -53,7 +53,7 @@ const markScopeAsRead = async (
     latest &&
     !ReadMarker.hasUnread(receipt, latest, ct.session.userId)
   )
-    return;
+    return true;
   const marked = await ct.readMarker.markAsRead(
     roomId,
     privateReceipt ? 'm.read.private' : 'm.read',
@@ -61,12 +61,13 @@ const markScopeAsRead = async (
     threadId,
     latest?.origin_server_ts
   );
-  if (!marked) return;
+  if (!marked) return false;
   // Sync may have replaced a counter while the receipt was in flight.
   if (main && ct.notifications.read.includes(main))
     await ct.storage.unreadNotifications.write.delete(roomId);
   const cleared = threads.filter((n) => ct.threadNotifications.read.includes(n)).map((n) => n.id);
   if (cleared.length) await ct.storage.unreadThreadNotifications.write.deleteMultiple(cleared);
+  return true;
 };
 
 export const useMarkAsRead = (roomId: string, scope?: string) => {
@@ -79,22 +80,33 @@ export const useMarkAsRead = (roomId: string, scope?: string) => {
   );
 };
 
+export const useMarkRoomsAsRead = () => {
+  const ct = useClient();
+  const [hideActivity] = useSetting('hideActivity');
+  return useCallback(
+    async (roomIds: string[]) => {
+      const results = await Promise.allSettled(
+        roomIds.map((id) => markScopeAsRead(ct, id, hideActivity, ThreadId.Unthreaded))
+      );
+      if (results.some((result) => result.status === 'rejected' || !result.value)) {
+        throw new Error('Some rooms could not be marked as read. Please try again.');
+      }
+    },
+    [ct, hideActivity]
+  );
+};
+
 export const useMarkMultipleRoomsAsRead = (
   rooms: string[],
   roomToNotifications: RoomToNotifications,
   unreadRooms: Set<string>
 ) => {
-  const ct = useClient();
-  const [hideActivity] = useSetting('hideActivity');
-
-  const markAsRead = useCallback(() => {
-    rooms.forEach((roomId) => {
+  const markRoomsAsRead = useMarkRoomsAsRead();
+  return useCallback(() => {
+    const targets = rooms.filter((roomId) => {
       const n = roomToNotifications.get(roomId);
-      if (unreadRooms.has(roomId) || (n && (getTotalCount(n) > 0 || n.threads.size > 0))) {
-        markScopeAsRead(ct, roomId, hideActivity, ThreadId.Unthreaded).catch(console.error);
-      }
+      return unreadRooms.has(roomId) || (n && (getTotalCount(n) > 0 || n.threads.size > 0));
     });
-  }, [ct, rooms, roomToNotifications, unreadRooms, hideActivity]);
-
-  return markAsRead;
+    markRoomsAsRead(targets).catch(console.error);
+  }, [markRoomsAsRead, rooms, roomToNotifications, unreadRooms]);
 };
