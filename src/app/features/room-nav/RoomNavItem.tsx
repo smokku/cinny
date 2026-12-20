@@ -66,6 +66,10 @@ import { livekitSupport } from '../../hooks/useLivekitSupport';
 import { webRTCSupported } from '../../utils/rtc';
 import { getJoinRoomStateId } from '../../../client/storage/collections';
 import { isCallRoom } from '../../utils/room';
+import { AvatarPresence, PresenceBadge } from '../../components/presence';
+import { useUserPresence, UserPresence } from '../../hooks/useUserPresence';
+import { useRoomTopic } from '../../hooks/storage/useRoomTopic';
+import { useObservableValue } from '../../hooks/useObservableValue';
 import { useMarkAsRead } from '../../hooks/useMarkAsRead';
 
 type RoomNavItemMenuProps = {
@@ -260,7 +264,7 @@ type RoomNavItemProps = {
   notifications?: TotalNotifications;
   unread?: boolean;
 };
-export function RoomNavItem({
+function RoomNavItemView({
   roomId,
   roomName,
   avatarUrl,
@@ -271,7 +275,9 @@ export function RoomNavItem({
   joinRule,
   notifications,
   unread,
-}: RoomNavItemProps) {
+  presence,
+  description,
+}: RoomNavItemProps & { presence?: UserPresence; description?: string }) {
   const ct = useClient();
   const { baseUrl, userId } = ct.session;
   const useAuthentication = useMediaAuthentication();
@@ -350,37 +356,48 @@ export function RoomNavItem({
       >
         <NavItemContent>
           <Box as="span" grow="Yes" alignItems="Center" gap="200">
-            <Avatar size="200" radii="400">
-              {showAvatar ? (
-                <RoomAvatar
-                  roomId={roomId}
-                  src={
-                    avatarUrl &&
-                    mxcToHttp(baseUrl, avatarUrl, useAuthentication).thumbnail({
-                      width: 96,
-                      height: 96,
-                    })
-                  }
-                  alt={roomName}
-                  renderFallback={() => (
-                    <Text as="span" size="H6">
-                      {nameInitials(roomName)}
-                    </Text>
-                  )}
-                />
-              ) : (
-                <RoomIcon
-                  style={{
-                    opacity: unreadOrNotification ? config.opacity.P500 : config.opacity.P300,
-                  }}
-                  filled={selected}
-                  size="100"
-                  joinRule={joinRule}
-                  roomType={ct.roomToType.read.get(roomId)}
-                />
-              )}
-            </Avatar>
-            <Box as="span" grow="Yes">
+            <AvatarPresence
+              as="span"
+              variant="Background"
+              badge={
+                presence &&
+                presence.presence !== 'offline' && (
+                  <PresenceBadge presence={presence.presence} size="200" noTooltip />
+                )
+              }
+            >
+              <Avatar size="200" radii="400">
+                {showAvatar ? (
+                  <RoomAvatar
+                    roomId={roomId}
+                    src={
+                      avatarUrl &&
+                      mxcToHttp(baseUrl, avatarUrl, useAuthentication).thumbnail({
+                        width: 96,
+                        height: 96,
+                      })
+                    }
+                    alt={roomName}
+                    renderFallback={() => (
+                      <Text as="span" size="H6">
+                        {nameInitials(roomName)}
+                      </Text>
+                    )}
+                  />
+                ) : (
+                  <RoomIcon
+                    style={{
+                      opacity: unreadOrNotification ? config.opacity.P500 : config.opacity.P300,
+                    }}
+                    filled={selected}
+                    size="100"
+                    joinRule={joinRule}
+                    roomType={ct.roomToType.read.get(roomId)}
+                  />
+                )}
+              </Avatar>
+            </AvatarPresence>
+            <Box as="span" grow="Yes" direction="Column" style={{ minWidth: 0 }}>
               <Text
                 priority={unreadOrNotification ? '500' : '300'}
                 as="span"
@@ -389,6 +406,17 @@ export function RoomNavItem({
               >
                 {roomName}
               </Text>
+              {description && (
+                <Text
+                  as="span"
+                  truncate
+                  size="T200"
+                  priority="300"
+                  style={{ opacity: config.opacity.P300, marginTop: '-2px' }}
+                >
+                  {description}
+                </Text>
+              )}
             </Box>
             {!optionsVisible && !unreadOrNotification && !selected && typingMember.length > 0 && (
               <Badge size="300" variant="Secondary" fill="Soft" radii="Pill" outlined>
@@ -472,5 +500,23 @@ export function RoomNavItem({
         </NavItemOptions>
       )}
     </NavItem>
+  );
+}
+
+function DirectRoomNavItem({ dmUserId, ...props }: RoomNavItemProps & { dmUserId: string }) {
+  const presence = useUserPresence(dmUserId);
+  const topic = useRoomTopic(props.roomId);
+  return <RoomNavItemView {...props} presence={presence} description={topic || presence?.status} />;
+}
+
+export function RoomNavItem(props: RoomNavItemProps) {
+  const ct = useClient();
+  const directRoomToUser = useObservableValue(ct.directRoomToUser);
+  const { roomId } = props;
+  const dmUserId = directRoomToUser.get(roomId);
+  return dmUserId ? (
+    <DirectRoomNavItem {...props} dmUserId={dmUserId} />
+  ) : (
+    <RoomNavItemView {...props} />
   );
 }
