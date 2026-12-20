@@ -316,7 +316,8 @@ export const useUnreadMarker = (
 const AT_BOTTOM_KEY = randomStr();
 export const useAtBottomToggle = (
   getScrollElement: () => HTMLElement | null,
-  atLiveEnd: boolean
+  atLiveEnd: boolean,
+  onAtBottom?: () => void
 ) => {
   const atBottomAnchorRef = useRef<HTMLElement>(null);
   const [atBottomLazy, setAtBottomLazy] = useState<boolean>(atLiveEnd);
@@ -341,6 +342,7 @@ export const useAtBottomToggle = (
 
         const atBottom = targetEntry.isIntersecting && atLiveEnd;
         atBottomObservable.publish(AT_BOTTOM_KEY, atBottom);
+        if (atBottom && document.hasFocus()) onAtBottom?.();
 
         // set to false with delay
         if (targetEntry) debounceSetAtBottomLazy(targetEntry);
@@ -350,7 +352,7 @@ export const useAtBottomToggle = (
           setAtBottomLazy(true);
         }
       },
-      [debounceSetAtBottomLazy, atLiveEnd, atBottomObservable]
+      [debounceSetAtBottomLazy, atLiveEnd, atBottomObservable, onAtBottom]
     ),
     useCallback(
       () => ({

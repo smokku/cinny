@@ -111,6 +111,24 @@ type RoomTimelineProps = {
 
 const PAGINATION_LIMIT = 80;
 
+// Hidden redactions have no row on which to observe the unread divider.
+function getRedactedTail(
+  events: MessageEventWithoutRoomId[],
+  redacted: Set<string>,
+  receiptId: string,
+  userId: string
+) {
+  let hasRedaction = false;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event.event_id === receiptId) return hasRedaction ? events.at(-1) : undefined;
+    if (getThreadId(event)) return undefined;
+    if (redacted.has(event.event_id)) hasRedaction = true;
+    else if (event.sender !== userId) return undefined;
+  }
+  return undefined;
+}
+
 export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTimelineProps) {
   const ct = useClient();
   const roomId = useRoom();
@@ -211,14 +229,30 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
   useTimelineScrollRestore(timeline, scrollRef);
   useRestoreScrollToBottom(scrollRef, messageBatch);
 
+  const redactedTail = useMemo(
+    () =>
+      atLiveEnd && focused && !eventLoading && !showHiddenEvents && readReceipt
+        ? getRedactedTail(events, redacted, readReceipt.eventId, ct.session.userId)
+        : undefined,
+    [
+      atLiveEnd,
+      focused,
+      eventLoading,
+      showHiddenEvents,
+      readReceipt,
+      events,
+      redacted,
+      ct.session.userId,
+    ]
+  );
+  const markAsRead = useMarkAsRead(roomId, undefined, redactedTail);
   const { atBottomLazy, atBottomObservable, atBottomAnchorRef } = useAtBottomToggle(
     getScrollElement,
-    atLiveEnd
+    atLiveEnd,
+    redactedTail ? markAsRead : undefined
   );
 
   const { markerTs, markerTsRef } = useUnreadMarker(atBottomLazy, focused, readReceipt?.ts);
-
-  const markAsRead = useMarkAsRead(roomId);
 
   const { observeNewDivider, newDividerVisible } = useNewDividerVisiblity(getScrollElement);
   const lastDividerVisibleTs = useRef<number>();

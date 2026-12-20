@@ -14,6 +14,7 @@ import { millify } from '../../plugins/millify';
 type UnreadBadgeProps = {
   highlight?: boolean;
   count: number;
+  style?: CSSProperties;
 };
 const styles: CSSProperties = {
   minWidth: toRem(16),
@@ -26,9 +27,10 @@ export function UnreadBadgeCenter({ children }: { children: ReactNode }) {
   );
 }
 
-export function UnreadBadge({ highlight, count }: UnreadBadgeProps) {
+export function UnreadBadge({ highlight, count, style }: UnreadBadgeProps) {
   return (
     <Badge
+      style={style}
       variant={highlight ? 'Success' : 'Secondary'}
       size={count > 0 ? '400' : '200'}
       fill="Solid"

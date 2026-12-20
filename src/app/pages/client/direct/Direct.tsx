@@ -79,7 +79,7 @@ const DirectMenu = forwardRef<HTMLDivElement, DirectMenuProps>(({ requestClose }
   const notifications = useRoomsTotalNotifications(roomToNotifications);
   const unreadRooms = useRoomsUnread(directRooms, unreadRoomsAtom);
 
-  const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+  const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
   const markAsRead = useMarkMultipleRoomsAsRead(directRooms, roomToNotifications, unreadRooms);
 
@@ -220,9 +220,8 @@ export function Direct() {
         .filter((roomId) => {
           if (roomId === selectedRoomId) return true;
           const notification = roomToNotifications.get(roomId);
-          if (!notification) return false;
           const total = getRoomTotalNotifications(notification);
-          return total.count > 0 || unreadRooms.has(roomId);
+          return total.hasUnread || unreadRooms.has(roomId);
         })
         .sort(factoryRoomIdByActivity(activityTsScope(ct, roomToLatestEvent)));
     }
@@ -296,7 +295,7 @@ export function Direct() {
                   const roomId = sortedDirects[vItem.index];
                   const selected = selectedRoomId === roomId;
                   const n = roomToNotifications.get(roomId);
-                  const notifications = n && getRoomTotalNotifications(n, true);
+                  const notifications = n && getRoomTotalNotifications(n);
                   const threadNotifications = n?.threads;
                   const timeline = roomToTimeline.get(roomId);
 

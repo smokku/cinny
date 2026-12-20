@@ -18,6 +18,7 @@ import {
 } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { AsyncTaskQueue, MatrixRequestRetrier, sleep } from 'neurone/lib/utils';
 import { getRelationsRelType } from 'neurone/lib/api/matrix/client/v1/rooms';
+import { getThreadId } from '../app/utils/room';
 import { Storage } from './storage';
 import { getReadReceiptId, ReadReceiptObject } from './storage/collections';
 import { ThreadId } from '../types/matrix/room';
@@ -30,7 +31,11 @@ export class ReadMarker {
     receipt: ReadReceiptObject,
     event: MessageEventWithoutRoomId,
     userId: string
-  ) => receipt && receipt.ts < event.origin_server_ts && event.sender !== userId;
+  ) =>
+    receipt &&
+    receipt.eventId !== event.event_id &&
+    (receipt.eventTs ?? receipt.ts) < event.origin_server_ts &&
+    event.sender !== userId;
 
   constructor(
     private readonly storage: Storage,
@@ -42,79 +47,89 @@ export class ReadMarker {
     roomId: string,
     receiptType: ReceiptType,
     eventId?: string,
-    threadId?: string
-  ): Promise<void> {
-    await this.queue.enqueue(() => this.read(roomId, receiptType, eventId, threadId));
+    threadId?: string,
+    eventTs?: number
+  ): Promise<boolean> {
+    return this.queue.enqueue(() => this.read(roomId, receiptType, eventId, threadId, eventTs));
   }
 
   private async read(
     roomId: string,
     receiptType: ReceiptType,
     eventId?: string,
-    threadId?: string
-  ): Promise<void> {
+    threadId?: string,
+    eventTs?: number
+  ): Promise<boolean> {
     const retrier = new MatrixRequestRetrier(sleep);
+    const unthreaded = threadId === ThreadId.Unthreaded;
 
-    // clear locally, sending thread event receipt with "main" as threadId errors.
-    if (eventId) await this.updateStore(roomId, receiptType, eventId, threadId);
+    // Explicit thread and room-wide receipts keep the selected event through the queue.
+    let targetEventId = eventId;
+    let targetEventTs = eventTs;
+    if (!threadId || !eventId) {
+      const [, latestEvent] = await to(this.fetchTrueLatestEvent(roomId, threadId, eventId));
+      if (latestEvent) {
+        targetEventId = latestEvent.event_id;
+        targetEventTs = latestEvent.origin_server_ts;
+      }
+    }
 
-    const [, latestEventId] = await to(this.fetchTrueLatestEventId(roomId, threadId));
-
-    const targetEventId = latestEventId ?? eventId;
-
-    if (!targetEventId) return;
+    if (!targetEventId) return false;
 
     const endpoint = postReceiptEventId({
       pathParams: { roomId, receiptType, eventId: targetEventId },
-      body: {
-        thread_id: threadId ?? ThreadId.Main,
-      },
+      body: unthreaded ? {} : { thread_id: threadId ?? ThreadId.Main },
     });
 
     const response = await retrier.execute(() => this.request(endpoint));
     const [err] = await parseMatrixResp<PostReceiptEventIdOK>(response);
     if (err) {
-      throw err.data.error ?? err.data.errcode ?? 'Unknown Error';
+      throw new Error(err.data.error ?? err.data.errcode ?? 'Unknown Error');
     }
+    await this.updateStore(roomId, receiptType, targetEventId, threadId, targetEventTs);
+    return true;
   }
 
-  // fetch the actual latest event from the server.
-  // our store JoinRoomLatestEvent only keep event that
-  // we render in timeline, and it might not be the true latest event
-  private async fetchTrueLatestEventId(
+  // The latest room activity can be a membership event or a reply in a thread.
+  private async fetchTrueLatestEvent(
     roomId: string,
-    threadId?: string
-  ): Promise<string | undefined> {
-    const resp = await this.request(
-      threadId
-        ? getRelationsRelType({
-            pathParams: {
-              roomId,
-              eventId: threadId,
-              relType: RelationType.Thread,
-            },
-            searchParams: {
-              dir: 'b',
-              limit: 1,
-            },
-          })
-        : getMessages({
-            pathParams: { roomId },
-            searchParams: { limit: 1, dir: 'b' },
-          })
-    );
-    const [err, result] = await parseMatrixResp<GetMessagesOK>(resp);
-    if (err) return undefined;
+    threadId?: string,
+    cachedMain?: string
+  ): Promise<MessageEventWithoutRoomId | undefined> {
+    if (threadId && threadId !== ThreadId.Unthreaded && threadId !== ThreadId.Main) {
+      const resp = await this.request(
+        getRelationsRelType({
+          pathParams: { roomId, eventId: threadId, relType: RelationType.Thread },
+          searchParams: { dir: 'b', limit: 1 },
+        })
+      );
+      const [err, result] = await parseMatrixResp<GetMessagesOK>(resp);
+      return err ? undefined : result.chunk[0];
+    }
 
-    const latestEvent = result.chunk.pop();
-    return latestEvent?.event_id;
+    const roomWide = threadId === ThreadId.Unthreaded;
+    const fetchPage = async (from?: string): Promise<MessageEventWithoutRoomId | undefined> => {
+      const resp = await this.request(
+        getMessages({
+          pathParams: { roomId },
+          searchParams: { dir: 'b', limit: roomWide || cachedMain ? 1 : 20, from },
+        })
+      );
+      const [err, page] = await parseMatrixResp<GetMessagesOK>(resp);
+      if (err) return undefined;
+      const event = roomWide ? page.chunk[0] : page.chunk.find((e) => !getThreadId(e));
+      if (event || cachedMain || !page.end || page.end === from) return event;
+      return fetchPage(page.end);
+    };
+    return fetchPage();
   }
 
   private async updateStore(
     roomId: string,
     receiptType: ReceiptType,
     eventId: string,
-    threadId?: string
+    threadId?: string,
+    eventTs?: number
   ) {
     const id = getReadReceiptId(roomId, this.userId, threadId ?? ThreadId.Main);
     const receipt: ReadReceiptObject = {
@@ -124,8 +139,22 @@ export class ReadMarker {
       type: receiptType,
       eventId,
       ts: Date.now(),
+      eventTs,
       threadId: threadId ?? ThreadId.Main,
     };
+
+    if (threadId === ThreadId.Unthreaded) {
+      // Sync also projects an unthreaded receipt onto the main timeline.
+      await this.storage.readReceipt.write.putMultiple([
+        receipt,
+        {
+          ...receipt,
+          id: getReadReceiptId(roomId, this.userId, ThreadId.Main),
+          threadId: ThreadId.Main,
+        },
+      ]);
+      return;
+    }
 
     await this.storage.readReceipt.write.put(receipt);
   }

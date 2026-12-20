@@ -284,14 +284,14 @@ export const ThreadsMenu = forwardRef<HTMLDivElement, ThreadsMenuProps>(({ reque
                               </Text>
                             </Box>
                             <Box shrink="No" gap="200" alignItems="Center">
-                              {count && count > 0 && (
+                              {threadNotification && (
                                 <UnreadBadge
                                   highlight={
                                     threadNotification?.highlight_count
                                       ? threadNotification.highlight_count > 0
                                       : false
                                   }
-                                  count={count}
+                                  count={count ?? 0}
                                 />
                               )}
                               <Chip

@@ -97,7 +97,10 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   const roomToJoinRule = createRoomToJoinRuleObservable(state, disposer);
   const roomToType = createRoomToTypeObservable(state, disposer);
   const roomToReplacement = createRoomToReplacementObservable(state, disposer);
-  const roomToLatestEvent = await createRoomToLatestEventObservable(storage, disposer);
+  const { roomToLatestEvent, roomToLatestMainEvent } = await createRoomToLatestEventObservable(
+    storage,
+    disposer
+  );
   const userReadReceipt = await createUserReceiptObservable(session, storage, disposer);
   const { notifications, threadNotifications } = await createNotificationsObservable(
     storage,
@@ -176,6 +179,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     roomToType,
     roomToReplacement,
     roomToLatestEvent,
+    roomToLatestMainEvent,
     userReadReceipt,
     notifications,
     threadNotifications,

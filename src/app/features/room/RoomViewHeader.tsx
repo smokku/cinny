@@ -86,10 +86,10 @@ import { RoomAccessIndicator } from '../../components/RoomAccessIndicator';
 import { useCallEmbed, useCallStart } from '../../hooks/useCallEmbed';
 import { useLivekitSupport } from '../../hooks/useLivekitSupport';
 import { webRTCSupported } from '../../utils/rtc';
-import { StateEvent } from '../../../types/matrix/room';
+import { ThreadId, StateEvent } from '../../../types/matrix/room';
 import { isCallRoom } from '../../utils/room';
 import { ThreadsMenu } from './threads-menu';
-import { millify } from '../../plugins/millify';
+import { UnreadBadge } from '../../components/unread-badge';
 import { useMarkAsRead } from '../../hooks/useMarkAsRead';
 import { useRoomUnread } from '../../state/hooks/unread';
 import { unreadRoomsAtom } from '../../state/room/roomToUnread';
@@ -107,7 +107,7 @@ const RoomMenu = forwardRef<HTMLDivElement, RoomMenuProps>(({ requestClose }, re
   const roomNotifications = useRoomNotifications(roomId, roomToNotificationsAtom);
   const notifications = useRoomTotalNotifications(roomNotifications);
   const unread = useRoomUnread(roomId, unreadRoomsAtom);
-  const unreadOrNotification = (notifications && notifications.count > 0) || unread;
+  const unreadOrNotification = notifications?.hasUnread || unread;
 
   const powerLevels = usePowerLevelsContext();
   const creators = useRoomCreators(roomId);
@@ -117,7 +117,7 @@ const RoomMenu = forwardRef<HTMLDivElement, RoomMenuProps>(({ requestClose }, re
   const notificationPreferences = useRoomsNotificationPreferencesContext();
   const notificationMode = getRoomNotificationMode(notificationPreferences, roomId);
   const { navigateRoom } = useRoomNavigate();
-  const markAsRead = useMarkAsRead(roomId);
+  const markAsRead = useMarkAsRead(roomId, ThreadId.Unthreaded);
 
   const [invitePrompt, setInvitePrompt] = useState(false);
 
@@ -635,22 +635,16 @@ export function RoomViewHeader({ callView }: { callView?: boolean }) {
                 ref={triggerRef}
                 aria-pressed={!!threadsMenuAnchor}
               >
-                {threadNotifications.count > 0 && (
-                  <Badge
+                {threadNotifications.hasUnread && (
+                  <UnreadBadge
                     style={{
                       position: 'absolute',
                       left: toRem(3),
                       top: toRem(3),
                     }}
-                    variant={threadNotifications.highlight ? 'Success' : 'Secondary'}
-                    size="400"
-                    fill="Solid"
-                    radii="Pill"
-                  >
-                    <Text as="span" size="L400">
-                      {millify(threadNotifications.count)}
-                    </Text>
-                  </Badge>
+                    highlight={threadNotifications.highlight}
+                    count={threadNotifications.count}
+                  />
                 )}
                 <Icon size="400" src={Icons.Thread} filled={!!threadsMenuAnchor} />
               </IconButton>

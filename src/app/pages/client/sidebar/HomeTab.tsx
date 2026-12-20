@@ -47,7 +47,7 @@ type HomeMenuProps = {
 };
 const HomeMenu = forwardRef<HTMLDivElement, HomeMenuProps>(
   ({ homeRooms, roomToNotifications, notifications, unreadRooms, requestClose }, ref) => {
-    const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+    const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
     const markAsRead = useMarkMultipleRoomsAsRead(homeRooms, roomToNotifications, unreadRooms);
 
@@ -85,7 +85,7 @@ export function HomeTab() {
   const roomsNotifications = useRoomsNotifications(homeRooms, roomToNotificationsAtom);
   const notifications = useRoomsTotalNotifications(roomsNotifications);
   const unreadRooms = useRoomsUnread(homeRooms, unreadRoomsAtom);
-  const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+  const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
   const homeSelected = useHomeSelected();
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();

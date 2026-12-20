@@ -13,15 +13,15 @@ import { selectAtom } from 'jotai/utils';
 import { UnreadNotificationCounts } from 'neurone/lib/api/types';
 import {
   Notifications,
+  ThreadNotification,
   RoomToNotifications,
   roomToNotificationsAtom,
 } from '../room/roomToNotifications';
 
-const compareUnreadNotifications = (
-  n1?: UnreadNotificationCounts,
-  n2?: UnreadNotificationCounts
-): boolean =>
-  n1?.highlight_count === n2?.highlight_count && n1?.notification_count === n2?.notification_count;
+const compareUnreadNotifications = (n1?: ThreadNotification, n2?: ThreadNotification): boolean =>
+  n1?.local === n2?.local &&
+  n1?.highlight_count === n2?.highlight_count &&
+  n1?.notification_count === n2?.notification_count;
 
 const compareNotifications = (n1?: Notifications, n2?: Notifications): boolean => {
   if (n1 && n2) {
@@ -72,6 +72,7 @@ export const useRoomNotifications = (
 };
 
 export type TotalNotifications = {
+  hasUnread: boolean;
   count: number;
   highlight: boolean;
 };
@@ -83,9 +84,12 @@ export const getTotalCount = (n: UnreadNotificationCounts): number => {
   return total >= highlight ? total : highlight;
 };
 
-const setTotal = (total: TotalNotifications, n: UnreadNotificationCounts) => {
+const setTotal = (total: TotalNotifications, n: ThreadNotification) => {
+  const count = getTotalCount(n);
   // eslint-disable-next-line no-param-reassign
-  total.count += getTotalCount(n);
+  total.hasUnread ||= count > 0 || !!n.local;
+  // eslint-disable-next-line no-param-reassign
+  total.count += count;
 
   if (!total.highlight && n.highlight_count && n.highlight_count > 0) {
     // eslint-disable-next-line no-param-reassign
@@ -94,16 +98,21 @@ const setTotal = (total: TotalNotifications, n: UnreadNotificationCounts) => {
 };
 
 export const getRoomsTotalNotifications = (
-  roomsToNotifications: RoomToNotifications
+  roomsToNotifications: RoomToNotifications,
+  serverOnly = false
 ): TotalNotifications => {
   const total: TotalNotifications = {
+    hasUnread: false,
     count: 0,
     highlight: false,
   };
 
   roomsToNotifications.forEach((n) => {
     setTotal(total, n);
-    n.threads.forEach((tn) => setTotal(total, tn));
+    n.threads.forEach((tn) => {
+      if (serverOnly && tn.local) return;
+      setTotal(total, tn);
+    });
   });
 
   return total;
@@ -117,6 +126,7 @@ export const getRoomTotalNotifications = (
   excludeThreads?: boolean
 ): TotalNotifications => {
   const total: TotalNotifications = {
+    hasUnread: false,
     count: 0,
     highlight: false,
   };
@@ -134,9 +144,10 @@ export const useRoomTotalNotifications = (notifications?: Notifications) =>
   useMemo(() => getRoomTotalNotifications(notifications), [notifications]);
 
 export const getThreadsTotalNotifications = (
-  threadsNotifications: Map<string, UnreadNotificationCounts>
+  threadsNotifications: Map<string, ThreadNotification>
 ): TotalNotifications => {
   const total: TotalNotifications = {
+    hasUnread: false,
     count: 0,
     highlight: false,
   };
@@ -145,7 +156,7 @@ export const getThreadsTotalNotifications = (
   return total;
 };
 export const useThreadsTotalNotifications = (
-  threadsNotifications?: Map<string, UnreadNotificationCounts>
+  threadsNotifications?: Map<string, ThreadNotification>
 ) =>
   useMemo(() => {
     if (!threadsNotifications) return getThreadsTotalNotifications(new Map());

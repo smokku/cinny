@@ -8,9 +8,14 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { atom, useSetAtom } from 'jotai';
-import { useCallback, useEffect } from 'react';
+import { ObjectReader } from 'neurone/lib/utils';
+import { useCallback, useEffect, useMemo } from 'react';
 import { ThreadId } from '../../../types/matrix/room';
-import { useObservableValue, useObservableValueListener } from '../../hooks/useObservableValue';
+import {
+  useObservableValue,
+  useObservableValueListener,
+  useObservableValuePromise,
+} from '../../hooks/useObservableValue';
 import { getReadReceiptId } from '../../../client/storage/collections';
 import { ClientContext } from '../../../client/context';
 import { ReadMarker } from '../../../client/ReadMarker';
@@ -20,25 +25,41 @@ export const unreadRoomsAtom = atom<Set<string>>(new Set<string>());
 
 export const useBindUnreadRoomsAtom = (ct: ClientContext, unreadRooms: typeof unreadRoomsAtom) => {
   const setUnreadRooms = useSetAtom(unreadRooms);
-  const roomToLatestEvent = useObservableValue(ct.roomToLatestEvent);
+  const roomToLatestEvent = useObservableValue(ct.roomToLatestMainEvent);
   const userReadReceipts = useObservableValue(ct.userReadReceipt);
   const roomsNotificationPreferences = useRoomsNotificationPreferencesContext();
   const spaceRooms = useObservableValue(ct.spaceRooms);
+  const fullyReadPromise = useMemo(
+    () => ct.storage.joinAccountData.observableRead.queryIndex('type', 'm.fully_read'),
+    [ct]
+  );
+  const { value: fullyRead } = useObservableValuePromise(fullyReadPromise);
 
-  const proccessUnread = useCallback(() => {
+  const processUnread = useCallback(() => {
     const unreads = new Set<string>();
 
-    Array.from(roomToLatestEvent.entries()).forEach(([roomId, event]) => {
-      if (spaceRooms.has(roomId) || roomsNotificationPreferences.mute.has(roomId)) {
+    const receipts = new Map(userReadReceipts.map((r) => [r.id, r]));
+    const markers = new Map(
+      fullyRead?.map((r) => [r.roomId, ObjectReader.string(r.event.content, 'event_id')])
+    );
+    roomToLatestEvent.forEach((event, roomId) => {
+      if (
+        spaceRooms.has(roomId) ||
+        roomsNotificationPreferences.mute.has(roomId) ||
+        roomsNotificationPreferences.specialMessages.has(roomId)
+      ) {
         return;
       }
 
-      const receipt = userReadReceipts.find(
-        (r) => getReadReceiptId(roomId, ct.session.userId, ThreadId.Main) === r.id
-      );
-      if (!receipt || !ReadMarker.hasUnread(receipt, event, ct.session.userId)) {
-        return;
-      }
+      const receipt = receipts.get(getReadReceiptId(roomId, ct.session.userId, ThreadId.Main));
+      if (!receipt || !ReadMarker.hasUnread(receipt, event, ct.session.userId)) return;
+
+      const eventId = markers.get(roomId);
+      const fullyReadEvent =
+        eventId === event.event_id
+          ? event
+          : eventId && ct.roomToTimeline.read.get(roomId)?.findEvent(eventId);
+      if (fullyReadEvent && fullyReadEvent.origin_server_ts >= event.origin_server_ts) return;
       unreads.add(roomId);
     });
 
@@ -48,20 +69,21 @@ export const useBindUnreadRoomsAtom = (ct: ClientContext, unreadRooms: typeof un
     setUnreadRooms,
     userReadReceipts,
     roomToLatestEvent,
+    fullyRead,
     roomsNotificationPreferences,
     spaceRooms,
   ]);
 
   useEffect(() => {
     if (!ct.firstSync.read) {
-      proccessUnread();
+      processUnread();
     }
-  }, [ct.firstSync, proccessUnread]);
+  }, [ct.firstSync, processUnread]);
 
   useObservableValueListener(
     ct.firstSync,
     useCallback(() => {
-      proccessUnread();
-    }, [proccessUnread])
+      processUnread();
+    }, [processUnread])
   );
 };

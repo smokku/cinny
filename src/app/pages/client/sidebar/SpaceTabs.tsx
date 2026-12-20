@@ -140,7 +140,7 @@ const SpaceMenu = forwardRef<HTMLDivElement, SpaceMenuProps>(
 
     const [invitePrompt, setInvitePrompt] = useState(false);
 
-    const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+    const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
     const markAsRead = useMarkMultipleRoomsAsRead(childRooms, roomToNotifications, unreadRooms);
 
@@ -440,7 +440,7 @@ function SpaceTab({
   const roomsNotifications = useRoomsNotifications(childRooms, roomToNotificationsAtom);
   const notifications = useRoomsTotalNotifications(roomsNotifications);
   const unreadRooms = useRoomsUnread(childRooms, unreadRoomsAtom);
-  const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+  const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
   const spaceName = getName(spaceId) ?? spaceId;
   const avatarMxc = getAvatar(spaceId);
@@ -610,7 +610,7 @@ function ClosedSpaceFolder({
   const roomsNotifications = useRoomsNotifications(childRooms, roomToNotificationsAtom);
   const notifications = useRoomsTotalNotifications(roomsNotifications);
   const unreadRooms = useRoomsUnread(childRooms, unreadRoomsAtom);
-  const unreadOrNotification = (notifications && notifications.count > 0) || unreadRooms.size > 0;
+  const unreadOrNotification = notifications?.hasUnread || unreadRooms.size > 0;
 
   const handlerRef = useRef<HTMLDivElement>(null);
 

@@ -53,6 +53,7 @@ export type ReadReceiptObject = Entry<
     type: ReceiptType;
     eventId: string;
     ts: number;
+    eventTs?: number;
     threadId: string | ThreadId;
   }
 >;
