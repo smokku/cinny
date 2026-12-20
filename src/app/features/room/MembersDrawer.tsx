@@ -39,6 +39,7 @@ import {
 } from 'folds';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import classNames from 'classnames';
+import { ObjectReader } from 'neurone/lib/utils';
 import * as css from './MembersDrawer.css';
 import { UseStateProvider } from '../../components/UseStateProvider';
 import { UseAsyncSearchOptions, useAsyncSearch } from '../../hooks/useAsyncSearch';
@@ -72,7 +73,8 @@ import { JoinRoomMemberObject } from '../../../client/storage/collections';
 import { ClientContext } from '../../../client/context';
 import { mxcToHttp } from '../../../client/mxcToHttp';
 import { usePendingMembers } from '../../hooks/usePendingMembers';
-import { useUserPresence } from '../../hooks/useUserPresence';
+import { useConnectedUserIds, useUserPresence } from '../../hooks/useUserPresence';
+import { useRoomStateEvent } from '../../hooks/storage/useRoomStateEvent';
 import { AvatarPresence, PresenceBadge } from '../../components/presence';
 import { RoomIntegration, useRoomIntegrations } from '../../hooks/useRoomIntegrations';
 
@@ -283,7 +285,41 @@ export function MembersDrawer() {
 
   const processMembers = result ? result.items : filteredMembers;
 
-  const PLTagOrRoomMember = useFlattenPowerTagMembers(processMembers, getPowerTag);
+  const [groupByPresence] = useSetting('groupMembersByPresence');
+  const connected = useConnectedUserIds();
+  const memberList = useRoomStateEvent(roomId, 'moe.sable.room.member_list', '');
+  const level = ObjectReader.number(memberList.value?.event.content, 'always_listed_from');
+  const alwaysListedFrom = level !== undefined && Number.isSafeInteger(level) ? level : 1;
+  const [listed, offline] = useMemo(() => {
+    if (!groupByPresence || !connected) return [processMembers, EMPTY_MEMBER_LIST];
+
+    const roleMembers: JoinRoomMemberObject[] = [];
+    const offlineMembers: JoinRoomMemberObject[] = [];
+    processMembers.forEach((member) => {
+      const { userId } = member;
+      if (
+        creators?.has(userId) ||
+        getPowerLevel(userId) >= alwaysListedFrom ||
+        connected.has(userId)
+      ) {
+        roleMembers.push(member);
+      } else {
+        offlineMembers.push(member);
+      }
+    });
+    return [roleMembers.sort(memberPowerSort), offlineMembers.sort(memberSort.sortFn)];
+  }, [
+    groupByPresence,
+    connected,
+    processMembers,
+    creators,
+    getPowerLevel,
+    alwaysListedFrom,
+    memberPowerSort,
+    memberSort,
+  ]);
+
+  const PLTagOrRoomMember = useFlattenPowerTagMembers(listed, getPowerTag, offline);
 
   const virtualizer = useVirtualizer({
     count: PLTagOrRoomMember.length,

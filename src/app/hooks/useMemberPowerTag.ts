@@ -81,7 +81,8 @@ export const useAccessiblePowerTagColors = (
 
 export const useFlattenPowerTagMembers = (
   members: JoinRoomMemberObject[],
-  getTag: GetMemberPowerTag
+  getTag: GetMemberPowerTag,
+  offlineMembers?: JoinRoomMemberObject[]
 ): Array<MemberPowerTag | JoinRoomMemberObject> => {
   const PLTagOrRoomMember = useMemo(() => {
     let prevTag: MemberPowerTag | undefined;
@@ -94,8 +95,12 @@ export const useFlattenPowerTagMembers = (
       }
       tagOrMember.push(member);
     });
+    if (offlineMembers?.length) {
+      tagOrMember.push({ name: 'Offline' });
+      return tagOrMember.concat(offlineMembers);
+    }
     return tagOrMember;
-  }, [members, getTag]);
+  }, [members, getTag, offlineMembers]);
 
   return PLTagOrRoomMember;
 };

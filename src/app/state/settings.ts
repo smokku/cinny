@@ -49,6 +49,7 @@ export interface Settings {
 
   isPeopleDrawer: boolean;
   memberSortFilterIndex: number;
+  groupMembersByPresence: boolean;
   enterForNewline: boolean;
   messageLayout: MessageLayout;
   bubbleOwnRight?: boolean;
@@ -90,6 +91,7 @@ const defaultSettings: Settings = {
 
   isPeopleDrawer: true,
   memberSortFilterIndex: 0,
+  groupMembersByPresence: true,
   enterForNewline: false,
   messageLayout: 0,
   bubbleOwnRight: false,
