@@ -41,6 +41,8 @@ export function PresenceBadge({ presence, size, noTooltip }: PresenceBadgeProps)
 
   const badge = (
     <Badge
+      role={noTooltip ? 'img' : undefined}
+      aria-label={noTooltip ? label[presence] : undefined}
       aria-labelledby={noTooltip ? undefined : badgeLabelId}
       size={size}
       variant={PresenceToColor[presence]}
