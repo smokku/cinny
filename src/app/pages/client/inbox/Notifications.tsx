@@ -50,6 +50,7 @@ import {
   AvatarBase,
   ModernLayout,
   RedactedContent,
+  Reply,
   Time,
   Username,
   UsernameBold,
@@ -92,7 +93,10 @@ import {
   useRoomMembers,
   useRoomMembersAPI,
 } from '../../../hooks/useRoomMembers';
-import { useMessageParserOptions } from '../../../hooks/useMessageParserOptions';
+import {
+  useInlinePreviewOptions,
+  useMessageParserOptions,
+} from '../../../hooks/useMessageParserOptions';
 import { useRoomHeroes } from '../../../hooks/storage/useRoomHeros';
 import { GetRoomNameCallback, useGetRoomName } from '../../../hooks/storage/useGetRoomName';
 import { GetRoomAvatarCallback, useGetRoomAvatar } from '../../../hooks/storage/useGetRoomAvatar';
@@ -106,7 +110,7 @@ import {
 } from '../../../hooks/useObservableValue';
 import { Timeline } from '../../../../client/room';
 import { MessageContent } from '../../../components/MessageContent';
-import { getLatestEditEvent, getThreadId } from '../../../utils/room';
+import { fallbackReply, getLatestEditEvent, getReplyId, getThreadId } from '../../../utils/room';
 import { RenderMessageContent } from '../../../components/RenderMessageContent';
 import { rContent } from '../../../../client/reader';
 import { redacted } from '../../../../client/room/relations';
@@ -324,6 +328,7 @@ function RoomNotifications({
     getRoomName,
     membersAPI.getName
   );
+  const previewOptions = useInlinePreviewOptions(roomId, getRoomName, membersAPI.getName);
 
   const handleOpenClick: MouseEventHandler = (evt) => {
     const eventId = evt.currentTarget.getAttribute('data-event-id');
@@ -352,6 +357,7 @@ function RoomNotifications({
 
         const editEvents = edits?.get(event.event_id);
         const editedEvent = getLatestEditEvent(event, editEvents, redactedSet);
+        const replyEventId = fallbackReply(event.content) ? undefined : getReplyId(event.content);
 
         return (
           <SequenceCard
@@ -409,6 +415,19 @@ function RoomNotifications({
                   </Chip>
                 </Box>
               </Box>
+              {replyEventId && (
+                <Reply
+                  roomId={roomId}
+                  eventId={replyEventId}
+                  onClick={(eventId) => onOpen(roomId, eventId)}
+                  getMemberPowerTag={getMemberPowerTag}
+                  accessibleTagColors={accessibleTagColors}
+                  legacyUsernameColor={legacyUsernameColor}
+                  getMemberName={membersAPI.getName}
+                  timeline={timeline}
+                  {...previewOptions}
+                />
+              )}
               {redactedSet?.has(event.event_id) || redacted(event) ? (
                 <RedactedContent />
               ) : (
