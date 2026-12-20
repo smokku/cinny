@@ -9,6 +9,7 @@ Please see LICENSE file in root of repository for full details.
 
 import { useMemo } from 'react';
 import { Presence } from 'neurone/lib/api/types';
+import { QueryRange } from 'neurone/lib/storage/collection';
 import { useClient } from './useClient';
 import { useObservableValuePromise } from './useObservableValue';
 import { PresenceObject } from '../../client/storage/collections';
@@ -37,6 +38,20 @@ export const useUserPresence = (userId: string): UserPresence | undefined => {
   const presenceObj = presenceResult.value;
 
   return presenceObj ? getUserPresence(presenceObj) : undefined;
+};
+
+export const useConnectedUserIds = (): Set<string> | undefined => {
+  const ct = useClient();
+  const query = useMemo(
+    () =>
+      ct.storage.presence.observableRead.queryIndexKeys(
+        'presence',
+        new QueryRange<Presence>('online', 'unavailable')
+      ),
+    [ct]
+  );
+  const { value: userIds } = useObservableValuePromise(query);
+  return useMemo(() => (userIds ? new Set(userIds) : undefined), [userIds]);
 };
 
 export const usePresenceLabel = (): Record<Presence, string> =>

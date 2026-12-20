@@ -752,6 +752,22 @@ function RoomList() {
   );
 }
 
+function MemberList() {
+  const [groupByPresence, setGroupByPresence] = useSetting('groupMembersByPresence');
+
+  return (
+    <Box direction="Column" gap="100">
+      <Text size="L400">Member List</Text>
+      <SequenceCard className={SequenceCardStyle} variant="SurfaceVariant" direction="Column">
+        <SettingTile
+          title="Group Members by Presence"
+          after={<Switch variant="Primary" value={groupByPresence} onChange={setGroupByPresence} />}
+        />
+      </SequenceCard>
+    </Box>
+  );
+}
+
 function Editor() {
   const [enterForNewline, setEnterForNewline] = useSetting('enterForNewline');
   const [isMarkdown, setIsMarkdown] = useSetting('isMarkdown');
@@ -1142,6 +1158,7 @@ export function General({ requestClose }: GeneralProps) {
               <Appearance />
               <DateAndTime />
               <RoomList />
+              <MemberList />
               <Editor />
               <Messages />
             </Box>
