@@ -62,10 +62,6 @@ export const MessageAvatar = style({
   cursor: 'pointer',
 });
 
-export const MessageQuickReaction = style({
-  minWidth: toRem(32),
-});
-
 export const MessageMenuGroup = style({
   padding: config.space.S100,
 });
