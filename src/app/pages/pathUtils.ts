@@ -85,117 +85,56 @@ export const getAppPathFromHref = (baseUrl: string, href: string): string => {
 
 export const getRootPath = (): string => ROOT_PATH;
 
-export const getLoginPath = (server?: string): string => {
-  const params = server ? { server: encodeURIComponent(server) } : undefined;
-  return generatePath(LOGIN_PATH, params);
-};
+export const getLoginPath = (server?: string): string =>
+  generatePath(LOGIN_PATH, { server: server ?? null });
 
-export const getRegisterPath = (server?: string): string => {
-  const params = server ? { server: encodeURIComponent(server) } : undefined;
-  return generatePath(REGISTER_PATH, params);
-};
+export const getRegisterPath = (server?: string): string =>
+  generatePath(REGISTER_PATH, { server: server ?? null });
 
-export const getResetPasswordPath = (server?: string): string => {
-  const params = server ? { server: encodeURIComponent(server) } : undefined;
-  return generatePath(RESET_PASSWORD_PATH, params);
-};
+export const getResetPasswordPath = (server?: string): string =>
+  generatePath(RESET_PASSWORD_PATH, { server: server ?? null });
 
 export const getHomePath = (): string => HOME_PATH;
 export const getHomeCreatePath = (): string => HOME_CREATE_PATH;
 export const getHomeJoinPath = (): string => HOME_JOIN_PATH;
 export const getHomeSearchPath = (): string => HOME_SEARCH_PATH;
-export const getHomeRoomPath = (roomIdOrAlias: string, eventId?: string): string => {
-  const params = {
-    roomIdOrAlias: encodeURIComponent(roomIdOrAlias),
-    eventId: eventId ? encodeURIComponent(eventId) : null,
-  };
+export const getHomeRoomPath = (roomIdOrAlias: string, eventId?: string): string =>
+  generatePath(HOME_ROOM_PATH, { roomIdOrAlias, eventId: eventId ?? null });
 
-  return generatePath(HOME_ROOM_PATH, params);
-};
-
-export const getHomeForumPath = (roomIdOrAlias: string, eventId?: string): string => {
-  const params = {
-    roomIdOrAlias: encodeURIComponent(roomIdOrAlias),
-    eventId: eventId ? encodeURIComponent(eventId) : null,
-  };
-
-  return generatePath(HOME_ROOM_FORUM_PATH, params);
-};
+export const getHomeForumPath = (roomIdOrAlias: string, eventId?: string): string =>
+  generatePath(HOME_ROOM_FORUM_PATH, { roomIdOrAlias, eventId: eventId ?? null });
 
 export const getDirectPath = (): string => DIRECT_PATH;
 export const getDirectCreatePath = (): string => DIRECT_CREATE_PATH;
-export const getDirectRoomPath = (roomIdOrAlias: string, eventId?: string): string => {
-  const params = {
-    roomIdOrAlias: encodeURIComponent(roomIdOrAlias),
-    eventId: eventId ? encodeURIComponent(eventId) : null,
-  };
+export const getDirectRoomPath = (roomIdOrAlias: string, eventId?: string): string =>
+  generatePath(DIRECT_ROOM_PATH, { roomIdOrAlias, eventId: eventId ?? null });
 
-  return generatePath(DIRECT_ROOM_PATH, params);
-};
+export const getDirectForumPath = (roomIdOrAlias: string, eventId?: string): string =>
+  generatePath(DIRECT_ROOM_FORUM_PATH, { roomIdOrAlias, eventId: eventId ?? null });
 
-export const getDirectForumPath = (roomIdOrAlias: string, eventId?: string): string => {
-  const params = {
-    roomIdOrAlias: encodeURIComponent(roomIdOrAlias),
-    eventId: eventId ? encodeURIComponent(eventId) : null,
-  };
-
-  return generatePath(DIRECT_ROOM_FORUM_PATH, params);
-};
-
-export const getSpacePath = (spaceIdOrAlias: string): string => {
-  const params = {
-    spaceIdOrAlias: encodeURIComponent(spaceIdOrAlias),
-  };
-
-  return generatePath(SPACE_PATH, params);
-};
-export const getSpaceLobbyPath = (spaceIdOrAlias: string): string => {
-  const params = {
-    spaceIdOrAlias: encodeURIComponent(spaceIdOrAlias),
-  };
-  return generatePath(SPACE_LOBBY_PATH, params);
-};
-export const getSpaceSearchPath = (spaceIdOrAlias: string): string => {
-  const params = {
-    spaceIdOrAlias: encodeURIComponent(spaceIdOrAlias),
-  };
-  return generatePath(SPACE_SEARCH_PATH, params);
-};
+export const getSpacePath = (spaceIdOrAlias: string): string =>
+  generatePath(SPACE_PATH, { spaceIdOrAlias });
+export const getSpaceLobbyPath = (spaceIdOrAlias: string): string =>
+  generatePath(SPACE_LOBBY_PATH, { spaceIdOrAlias });
+export const getSpaceSearchPath = (spaceIdOrAlias: string): string =>
+  generatePath(SPACE_SEARCH_PATH, { spaceIdOrAlias });
 export const getSpaceRoomPath = (
   spaceIdOrAlias: string,
   roomIdOrAlias: string,
   eventId?: string
-): string => {
-  const params = {
-    spaceIdOrAlias: encodeURIComponent(spaceIdOrAlias),
-    roomIdOrAlias: encodeURIComponent(roomIdOrAlias),
-    eventId: eventId ? encodeURIComponent(eventId) : null,
-  };
-
-  return generatePath(SPACE_ROOM_PATH, params);
-};
+): string =>
+  generatePath(SPACE_ROOM_PATH, { spaceIdOrAlias, roomIdOrAlias, eventId: eventId ?? null });
 export const getSpaceForumPath = (
   spaceIdOrAlias: string,
   roomIdOrAlias: string,
   eventId?: string
-): string => {
-  const params = {
-    spaceIdOrAlias: encodeURIComponent(spaceIdOrAlias),
-    roomIdOrAlias: encodeURIComponent(roomIdOrAlias),
-    eventId: eventId ? encodeURIComponent(eventId) : null,
-  };
-
-  return generatePath(SPACE_ROOM_FORUM_PATH, params);
-};
+): string =>
+  generatePath(SPACE_ROOM_FORUM_PATH, { spaceIdOrAlias, roomIdOrAlias, eventId: eventId ?? null });
 
 export const getExplorePath = (): string => EXPLORE_PATH;
 export const getExploreFeaturedPath = (): string => EXPLORE_FEATURED_PATH;
-export const getExploreServerPath = (server: string): string => {
-  const params = {
-    server: encodeURIComponent(server),
-  };
-  return generatePath(EXPLORE_SERVER_PATH, params);
-};
+export const getExploreServerPath = (server: string): string =>
+  generatePath(EXPLORE_SERVER_PATH, { server });
 
 export const getCreatePath = (): string => CREATE_PATH;
 
