@@ -107,37 +107,26 @@ type MessageQuickReactionsProps = {
 };
 export const MessageQuickReactions = as<'div', MessageQuickReactionsProps>(
   ({ onReaction, ...props }, ref) => {
-    const recentEmojisResult = useRecentEmoji(4);
+    const recentEmojisResult = useRecentEmoji(3);
     const recentEmojis = recentEmojisResult.value;
 
-    if (!recentEmojis || recentEmojis.length === 0) return <span />;
+    if (!recentEmojis?.length) return null;
     return (
-      <>
-        <Box
-          style={{ padding: config.space.S200 }}
-          alignItems="Center"
-          justifyContent="Center"
-          gap="200"
-          {...props}
-          ref={ref}
-        >
-          {recentEmojis?.map((emoji) => (
-            <IconButton
-              key={emoji.unicode}
-              className={css.MessageQuickReaction}
-              size="300"
-              variant="SurfaceVariant"
-              radii="Pill"
-              title={emoji.shortcode}
-              aria-label={emoji.shortcode}
-              onClick={() => onReaction(emoji.unicode, emoji.shortcode)}
-            >
-              <Text size="T500">{emoji.unicode}</Text>
-            </IconButton>
-          ))}
-        </Box>
-        <Line size="300" />
-      </>
+      <Box alignItems="Center" gap="100" {...props} ref={ref}>
+        {recentEmojis.map((emoji) => (
+          <IconButton
+            key={emoji.unicode}
+            size="300"
+            variant="Surface"
+            radii="300"
+            title={emoji.shortcode}
+            aria-label={emoji.shortcode}
+            onClick={() => onReaction(emoji.unicode, emoji.shortcode)}
+          >
+            <Text size="T400">{emoji.unicode}</Text>
+          </IconButton>
+        ))}
+      </Box>
     );
   }
 );
@@ -1248,6 +1237,13 @@ export const Message = as<'div', MessageProps>(
             <Menu className={css.MessageOptionsBar} variant="Surface">
               <Box gap="100">
                 {canSendReaction && (
+                  <MessageQuickReactions
+                    onReaction={(key, shortcode) =>
+                      onReactionToggle(event.event_id, key, shortcode)
+                    }
+                  />
+                )}
+                {canSendReaction && (
                   <PopOut
                     position="Bottom"
                     align={emojiBoardAnchor?.width === 0 ? 'Start' : 'End'}
@@ -1344,14 +1340,6 @@ export const Message = as<'div', MessageProps>(
                 }}
               >
                 <Menu>
-                  {canSendReaction && (
-                    <MessageQuickReactions
-                      onReaction={(key, shortcode) => {
-                        onReactionToggle(event.event_id, key, shortcode);
-                        closeMenu();
-                      }}
-                    />
-                  )}
                   <Box direction="Column" gap="100" className={css.MessageMenuGroup}>
                     {canSendReaction && (
                       <MenuItem
