@@ -34,7 +34,6 @@ import { AutoDiscoveryInfoProvider } from '../../hooks/useAutoDiscoveryInfo';
 import { AuthFlowsLoader } from '../../components/AuthFlowsLoader';
 import { AuthFlowsProvider } from '../../hooks/useAuthFlows';
 import { AuthServerProvider } from '../../hooks/useAuthServer';
-import { tryDecodeURIComponent } from '../../utils/dom';
 import { AuthLayout, AuthLogo } from '../../components/auth-layout';
 import { useUnauthThemeManager } from '../ThemeManager';
 import { useSessions } from '../../hooks/useSessions';
@@ -78,13 +77,13 @@ export function AuthRoot() {
   useUnauthThemeManager();
   const navigate = useNavigate();
   const location = useLocation();
-  const { server: urlEncodedServer } = useParams();
+  const { server: routeServer } = useParams();
   const sessions = useSessions();
 
   const clientConfig = useClientConfig();
 
   const defaultServer = clientDefaultServer(clientConfig);
-  let server: string = urlEncodedServer ? tryDecodeURIComponent(urlEncodedServer) : defaultServer;
+  let server: string = routeServer ?? defaultServer;
 
   if (!clientAllowedServer(clientConfig, server)) {
     server = defaultServer;
@@ -106,15 +105,10 @@ export function AuthRoot() {
 
   // if server is mismatches with path server, update path
   useEffect(() => {
-    if (!urlEncodedServer || tryDecodeURIComponent(urlEncodedServer) !== server) {
-      navigate(
-        generatePath(currentAuthPath(location.pathname), {
-          server: encodeURIComponent(server),
-        }),
-        { replace: true }
-      );
+    if (routeServer !== server) {
+      navigate(generatePath(currentAuthPath(location.pathname), { server }), { replace: true });
     }
-  }, [urlEncodedServer, navigate, location, server]);
+  }, [routeServer, navigate, location, server]);
 
   const selectServer = useCallback(
     (newServer: string) => {
@@ -123,9 +117,7 @@ export function AuthRoot() {
         discoverServer(server);
         return;
       }
-      navigate(
-        generatePath(currentAuthPath(location.pathname), { server: encodeURIComponent(newServer) })
-      );
+      navigate(generatePath(currentAuthPath(location.pathname), { server: newServer }));
     },
     [navigate, location, discoveryState, server, discoverServer]
   );
