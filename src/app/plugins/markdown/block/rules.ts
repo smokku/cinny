@@ -204,5 +204,68 @@ export const ListRule: BlockMDRule = {
   },
 };
 
+const splitTableRow = (line: string): string[] => {
+  const cells = [''];
+  // Composer paragraphs can already contain formatted spans, mentions or emoticons.
+  // Keep their HTML intact when looking for column separators.
+  const tokens = line.trim().match(/<([\w-]+)(?: [^>]*)?(?:\/>|>.*?<\/\1>)|\\[\\|]|\||[^<\\|]+|./g);
+  tokens?.forEach((token) => {
+    if (token === '|') cells.push('');
+    else cells[cells.length - 1] += token === '\\|' ? '&#124;' : token;
+  });
+  if (tokens?.[0] === '|') cells.shift();
+  if (tokens?.at(-1) === '|') cells.pop();
+  return cells.map((cell) => cell.trim());
+};
+
+const delimiterCell = /^:?-+:?$/;
+export const TableRule: BlockMDRule = {
+  match: (text) => {
+    const start = /^([^\n]+)\n(?=([ \t|:\r-]+)$)/gm;
+    let match = start.exec(text);
+    while (match) {
+      const [, header, delimiter] = match;
+      const columns = splitTableRow(delimiter);
+      if (
+        header.trim() &&
+        (header.includes('|') || delimiter.includes('|')) &&
+        columns.length &&
+        columns.every((cell) => delimiterCell.test(cell)) &&
+        columns.length === splitTableRow(header).length
+      ) {
+        // Read body rows up to a blank line or the end of this block.
+        const body = /(?:\n(?![ \t\r]*$)[^\n]+)*\n?/my;
+        body.lastIndex = start.lastIndex + delimiter.length;
+        match[0] += delimiter + (body.exec(text)?.[0] ?? '');
+        return match;
+      }
+      match = start.exec(text);
+    }
+    return null;
+  },
+  html: ([table], parseInline) => {
+    const [header, delimiter, ...rows] = table.trimEnd().split('\n');
+    const columns = splitTableRow(delimiter);
+    const renderRow = (line: string, tag: 'th' | 'td') => {
+      const cells = splitTableRow(line);
+      const html = columns.map((column, i) => {
+        let align = '';
+        if (column.startsWith(':')) align = column.endsWith(':') ? 'center' : 'left';
+        else if (column.endsWith(':')) align = 'right';
+        const cell = cells[i] ?? '';
+        return `<${tag}${align ? ` align="${align}"` : ''}>${
+          parseInline ? parseInline(cell) : cell
+        }</${tag}>`;
+      });
+      return `<tr>${html.join('')}</tr>`;
+    };
+    const body = rows.map((row) => renderRow(row, 'td')).join('');
+    return `<table data-md="|"><thead>${renderRow(
+      header,
+      'th'
+    )}</thead><tbody>${body}</tbody></table>`;
+  },
+};
+
 export const UN_ESC_BLOCK_SEQ = /^\\*(#{1,6} +|```|>|(-|[\da-zA-Z]\.) +|\* +)/;
 export const ESC_BLOCK_SEQ = /^\\(\\*(#{1,6} +|```|>|(-|[\da-zA-Z]\.) +|\* +))/;

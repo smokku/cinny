@@ -399,6 +399,49 @@ const parseListNode = (
     },
   ];
 };
+const parseTableMarkdown = (
+  table: Element,
+  processText: ProcessTextCallback
+): ParagraphElement[] => {
+  const lines: ParagraphElement[] = [];
+  const sections = table.children.filter(isTag);
+  sections.forEach((section) => {
+    section.children.filter(isTag).forEach((row) => {
+      if (row.name !== 'tr') return;
+      const cells = row.children.filter(isTag);
+      const children: InlineElement[] = [{ text: '| ' }];
+      cells.forEach((cell) => {
+        const content = getInlineElement(cell, (text) =>
+          text.split('|').map(processText).join('|')
+        );
+        content.forEach((child) => {
+          // Rich Slate nodes are serialized as HTML. Only plain text uses pipe delimiters.
+          children.push(
+            Text.isText(child) && !Object.values(MarkType).some((mark) => child[mark])
+              ? { ...child, text: child.text.replace(/\|/g, '\\|') }
+              : child
+          );
+        });
+        children.push({ text: ' | ' });
+      });
+      lines.push({ type: BlockType.Paragraph, children });
+      if (section.name === 'thead') {
+        const columns = cells.map(({ attribs: { align } }) => {
+          if (align === 'center') return ':---:';
+          if (align === 'right') return '---:';
+          if (align === 'left') return ':---';
+          return '---';
+        });
+        lines.push({
+          type: BlockType.Paragraph,
+          children: [{ text: `| ${columns.join(' | ')} |` }],
+        });
+      }
+    });
+  });
+  return lines;
+};
+
 const parseHeadingNode = (
   node: Element,
   processText: ProcessTextCallback
@@ -484,6 +527,12 @@ export const domToEditorInput = (
       if (node.name === 'ol' || node.name === 'ul') {
         appendLine();
         children.push(...parseListNode(node, processText));
+        return;
+      }
+
+      if (node.name === 'table' && node.attribs['data-md'] === '|') {
+        appendLine();
+        children.push(...parseTableMarkdown(node, processText));
         return;
       }
 

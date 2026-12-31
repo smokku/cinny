@@ -8,7 +8,14 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { replaceMatch } from '../internal';
-import { BlockQuoteRule, CodeBlockRule, ESC_BLOCK_SEQ, HeadingRule, ListRule } from './rules';
+import {
+  BlockQuoteRule,
+  CodeBlockRule,
+  ESC_BLOCK_SEQ,
+  HeadingRule,
+  ListRule,
+  TableRule,
+} from './rules';
 import { runBlockRule } from './runner';
 import { BlockMDParser } from './type';
 
@@ -27,6 +34,7 @@ export const parseBlockMD: BlockMDParser = (text, parseInline) => {
   if (!result) result = runBlockRule(text, BlockQuoteRule, parseBlockMD, parseInline);
   if (!result) result = runBlockRule(text, ListRule, parseBlockMD, parseInline);
   if (!result) result = runBlockRule(text, HeadingRule, parseBlockMD, parseInline);
+  if (!result) result = runBlockRule(text, TableRule, parseBlockMD, parseInline);
 
   // replace \n with <br/> because want to preserve empty lines
   if (!result) {
