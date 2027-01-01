@@ -23,7 +23,7 @@ import to from 'await-to-js';
 import { ClientContext } from './context';
 import { writeSync } from './syncWriter';
 import { sessionValue } from './storage/collections';
-import { syncLatestEvent } from './syncLatestEvent';
+import { restoreMissingJoinedRooms, syncLatestEvent } from './syncLatestEvent';
 import { SyncValue } from './sync';
 
 export type SyncResponseManagerCallbacks = {
@@ -113,6 +113,10 @@ export class SyncResponseManager implements Disposable {
     });
 
     if (this.firstSync) {
+      if (currentSyncToken) {
+        const [repairError] = await to(restoreMissingJoinedRooms(this.ct));
+        if (repairError) console.error('Failed to restore missing joined rooms:', repairError);
+      }
       const [err] = await to(syncLatestEvent(this.ct, currentSyncToken));
       if (err) console.error(err);
       this.firstSync = false;

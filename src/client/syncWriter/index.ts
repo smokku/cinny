@@ -15,7 +15,6 @@ import {
   deleteJoinRooms,
   deleteKnockRooms,
   deleteLeaveRooms,
-  getStaleJoinRooms,
   getStaleInviteRooms,
   getStaleKnockRooms,
   getStaleLeaveRooms,
@@ -62,7 +61,7 @@ export const writeSync = async (ct: ClientContext, data: GetSyncOK): Promise<voi
       });
     }
 
-    await deleteJoinRooms(ct, getStaleJoinRooms(ct, joinRooms, join));
+    // rooms.join is authoritative. Its timeline can include an earlier leave.
     await deleteInviteRooms(ct, common(joinRooms, ct.rooms.invite.read));
     await deleteKnockRooms(ct, common(joinRooms, ct.rooms.knock.read));
     await deleteLeaveRooms(ct, common(joinRooms, ct.rooms.leave.read));

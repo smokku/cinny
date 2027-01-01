@@ -688,28 +688,6 @@ export const deleteJoinRooms = async (ct: ClientContext, rooms: string[]): Promi
   );
 };
 
-export const getStaleJoinRooms = (
-  ct: ClientContext,
-  joinRooms: string[],
-  join: Record<string, JoinRoom>
-): string[] => {
-  const notJoinedRooms = joinRooms.filter((roomId) => {
-    const joinRoom = join[roomId];
-
-    const myMemberEvent = joinRoomUtil
-      .roomState(joinRoom)
-      .find((event) => event.type === 'm.room.member' && event.state_key === ct.session.userId);
-
-    if (!myMemberEvent) return false;
-
-    const membership = ObjectReader.string(myMemberEvent.content, 'membership');
-
-    return membership !== 'join';
-  });
-
-  return notJoinedRooms;
-};
-
 export const getStaleInviteRooms = (
   ct: ClientContext,
   inviteRooms: string[],

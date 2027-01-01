@@ -7,6 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
+import { getJoinedRooms, GetJoinedRoomsOK } from 'neurone/lib/api/matrix/client/v3/joinedRooms';
 import { getSync, GetSyncOK } from 'neurone/lib/api/matrix/client/v3/sync';
 import { parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import { getLatestEventSyncFilter } from './filter';
@@ -18,6 +19,33 @@ import {
   writeUnreadThreadNotifications,
 } from './syncWriter/utils';
 import { ClientContext } from './context';
+import { writeSync } from './syncWriter';
+
+// A resumed incremental sync need not resend m.room.create for a damaged cache.
+export const restoreMissingJoinedRooms = async (ct: ClientContext) => {
+  const response = await ct.requestAuthJSON(getJoinedRooms({}), AbortSignal.timeout(15000));
+  const [error, data] = await parseMatrixResp<GetJoinedRoomsOK>(response);
+  if (error) throw new Error(printMatrixError(error));
+  const joined = new Set(ct.rooms.join.read);
+  const missing = data.joined_rooms.filter((roomId) => !joined.has(roomId));
+  if (missing.length === 0) return;
+
+  const filter = getLatestEventSyncFilter();
+  filter.room = {
+    rooms: missing,
+    state: { lazy_load_members: true },
+    timeline: { limit: 0, unread_thread_notifications: true },
+  };
+  const snapshot = await ct.requestAuthJSON(
+    getSync({ searchParams: { filter: JSON.stringify(filter), timeout: 0 } }),
+    AbortSignal.timeout(180000)
+  );
+  const [snapshotError, state] = await parseMatrixResp<GetSyncOK>(snapshot);
+  if (snapshotError) throw new Error(printMatrixError(snapshotError));
+  if (state.rooms?.join) {
+    await writeSync(ct, { next_batch: state.next_batch, rooms: { join: state.rooms.join } });
+  }
+};
 
 export const syncLatestEvent = async (ct: ClientContext, since?: string) => {
   const snapshotKey = 'unreadReceiptSnapshot';
